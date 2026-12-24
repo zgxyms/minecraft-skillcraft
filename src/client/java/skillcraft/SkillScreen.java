@@ -26,6 +26,8 @@ final class SkillScreen extends Screen {
     private InputWithModifiers input;
     private int page;
     private int ticks;
+    private Skill scrollSkill;
+    private double scrollRemainder;
 
     SkillScreen() {
         super(Component.literal("技能专精"));
@@ -34,6 +36,8 @@ final class SkillScreen extends Screen {
     @Override
     protected void init() {
         cards.clear();
+        scrollSkill = null;
+        scrollRemainder = 0;
         addRenderableWidget(CharacterScreen.button(() -> minecraft.gui.setScreen(new CharacterScreen(this))));
         dust = addRenderableWidget(Button.builder(Component.literal("浮"), clicked -> SkillClient.send(0, 6))
             .bounds(34, 6, 24, 20).build());
@@ -130,6 +134,33 @@ final class SkillScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (vertical == 0 || SkillClient.snapshot == null) {
+            return super.mouseScrolled(x, y, horizontal, vertical);
+        }
+        for (var entry : cards.entrySet()) {
+            SkillCard card = entry.getValue();
+            if (!card.active || !card.isMouseOver(x, y)) continue;
+
+            Skill skill = entry.getKey();
+            if (scrollSkill != skill) {
+                scrollSkill = skill;
+                scrollRemainder = 0;
+            }
+            scrollRemainder += vertical;
+            int steps = (int) scrollRemainder;
+            scrollRemainder -= steps;
+            int operation = steps > 0 ? 0 : 2;
+            // Use the server's single-level action without the click handler's screen transition.
+            for (int i = 0; i < Math.abs(steps); i++) SkillClient.send(skill.ordinal(), operation);
+            return true;
+        }
+        scrollSkill = null;
+        scrollRemainder = 0;
+        return super.mouseScrolled(x, y, horizontal, vertical);
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
         if (click.button() == 0 && click.x() >= iconLeft() && click.x() < iconLeft() + 18
                 && click.y() >= 3 && click.y() < 21) {
@@ -171,7 +202,7 @@ final class SkillScreen extends Screen {
         graphics.text(font, title, titleLeft + 22, 8, 0xFFFFFFFF);
         graphics.centeredText(font, data == null ? "正在同步技能…" : "经验点 " + data.experience() + "  ·  升级倍率 " + data.multiplier(),
             width / 2, 23, 0xFFB9D6FF);
-        graphics.centeredText(font, "点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
+        graphics.centeredText(font, "滚轮升降级 · 点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
             width / 2, height - 37, 0xFFDDDDDD);
         super.extractRenderState(graphics, x, y, partialTick);
     }
