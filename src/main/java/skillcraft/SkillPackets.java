@@ -14,7 +14,7 @@ public final class SkillPackets {
         public static final int TELEPORT = 11;
         public static final int FLIGHT_BOOST = 12;
         public static final int MINING_MODE = 13;
-        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v17"));
+        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v18"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
             (buffer, action) -> {
                 buffer.writeVarInt(action.skill);
@@ -29,7 +29,7 @@ public final class SkillPackets {
     }
 
     public record Target(int skill, int level) implements CustomPacketPayload {
-        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v17"));
+        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v18"));
         public static final StreamCodec<FriendlyByteBuf, Target> CODEC = StreamCodec.of(
             (buffer, target) -> {
                 buffer.writeVarInt(target.skill);
@@ -176,12 +176,12 @@ public final class SkillPackets {
     public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled,
                            int[] maxima, int[] configuredMaxima, int[] multipliers, boolean[] locked, int immunities,
                            boolean freeEligible, boolean freeActive, int dustLocks, int dustPrice,
-                           double strengthPerLevel, double damageBase, double projectilePerLevel, double healthPerLevel,
+                           double strengthPerLevel, double damageMultiplier, double projectilePerLevel, double healthPerLevel,
                            int revivalResistanceLevel, int revivalResistanceSeconds, int healPrice,
-                           double lifeBase, long[] nextPrices, int experienceGainPoints, double damageReductionFactor, double cooldownFactor,
+                           double lifeMultiplier, long[] nextPrices, int experienceGainPoints, double damageReductionFactor, double cooldownFactor,
                            int experienceGainInterval, int repairInterval, long lifeBufferCooldown,
                            float heatRayDamage, int heatRayCapacity) implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v17"));
+        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v18"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
             (buffer, snapshot) -> {
                 buffer.writeVarInt(snapshot.experience);
@@ -192,13 +192,13 @@ public final class SkillPackets {
                 buffer.writeVarInt(snapshot.dustLocks);
                 buffer.writeVarInt(snapshot.dustPrice);
                 buffer.writeDouble(snapshot.strengthPerLevel);
-                buffer.writeDouble(snapshot.damageBase);
+                buffer.writeDouble(snapshot.damageMultiplier);
                 buffer.writeDouble(snapshot.projectilePerLevel);
                 buffer.writeDouble(snapshot.healthPerLevel);
                 buffer.writeVarInt(snapshot.revivalResistanceLevel);
                 buffer.writeVarInt(snapshot.revivalResistanceSeconds);
                 buffer.writeVarInt(snapshot.healPrice);
-                buffer.writeDouble(snapshot.lifeBase);
+                buffer.writeDouble(snapshot.lifeMultiplier);
                 buffer.writeVarInt(snapshot.experienceGainPoints);
                 buffer.writeDouble(snapshot.damageReductionFactor);
                 buffer.writeDouble(snapshot.cooldownFactor);
@@ -233,7 +233,7 @@ public final class SkillPackets {
                 int reviveLevel = buffer.readVarInt();
                 int reviveSeconds = buffer.readVarInt();
                 int healPrice = buffer.readVarInt();
-                double lifeBase = buffer.readDouble();
+                double lifeMultiplier = buffer.readDouble();
                 int experienceGainPoints = buffer.readVarInt();
                 double damageReductionFactor = buffer.readDouble();
                 double cooldownFactor = buffer.readDouble();
@@ -261,7 +261,7 @@ public final class SkillPackets {
                 }
                 return new Snapshot(experience, multiplier, levels, enabled, maxima, configuredMaxima, multipliers, locked,
                     immunities, freeEligible, freeActive, dustLocks, dustPrice,
-                    strength, damage, projectile, health, reviveLevel, reviveSeconds, healPrice, lifeBase, nextPrices, experienceGainPoints, damageReductionFactor,
+                    strength, damage, projectile, health, reviveLevel, reviveSeconds, healPrice, lifeMultiplier, nextPrices, experienceGainPoints, damageReductionFactor,
                     cooldownFactor, experienceGainInterval, repairInterval, lifeBufferCooldown, heatRayDamage, heatRayCapacity);
             });
 

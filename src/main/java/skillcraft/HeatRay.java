@@ -100,7 +100,7 @@ public final class HeatRay {
 
         session.usedTicks++;
         float boosted = Skillcraft.addProjectilePower(settings.hitDamage(level), state);
-        float damage = Skillcraft.applyDamageMultiplier(boosted, Skillcraft.config().damageBase(), state.active(Skill.DAMAGE));
+        float damage = Skillcraft.applyDamageMultiplier(boosted, Skillcraft.config().damageGrowth().multiplier(state.active(Skill.DAMAGE)));
         fire(player, session, settings, damage);
         sendCharge(player, (int) Math.ceil(Math.max(0, capacity - session.usedTicks)), capacity);
         if (session.usedTicks >= capacity) {

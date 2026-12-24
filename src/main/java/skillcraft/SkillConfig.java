@@ -11,10 +11,10 @@ import net.fabricmc.loader.api.FabricLoader;
 
 record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownSeconds,
                    int dustPrice, boolean dustRedeemExperienceMultiplier, double strengthPerLevel,
-                   double damageBase, double projectilePerLevel, double healthPerLevel,
+                   MultiplierGrowth damageGrowth, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
-                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor, SkillTiming timing, HeatRay.Settings heatRay, BlockRules blockRules, HeatRay.Growth entityReach, HeatRay.Growth blockReach) {
+                   Map<Skill, UpgradePrice> prices, int healPrice, MultiplierGrowth lifeGrowth, ExperienceGain experienceGain, double damageReductionFactor, SkillTiming timing, HeatRay.Settings heatRay, BlockRules blockRules, HeatRay.Growth entityReach, HeatRay.Growth blockReach) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
         Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION, Skill.COOLDOWN_REDUCTION, Skill.DROP_MULTIPLIER, Skill.HEAT_RAY, Skill.ENTITY_REACH, Skill.BLOCK_REACH};
 
@@ -53,14 +53,14 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                 "右键回收浮世之尘和遗世之尘时是否应用经验倍率技能");
             double strength = settings.decimal("strengthPerLevel", 3, 0, 1_000_000, "力量每级增加的攻击力");
             double reduction = settings.decimal("damageReductionFactor", "0.9", 0, 1, "伤害减免每级的伤害倍率");
-            double damage = settings.decimal("damageMultiplierBase", 2, 1, 1_000_000, "伤害倍率的底数");
+            var damage = multiplierGrowth(settings, "damageMultiplier", "伤害倍率");
             double projectile = settings.decimal("projectilePowerPerLevel", 3, 0, 1_000_000, "投射强击每级增加的伤害");
             double health = settings.decimal("healthPerLevel", 10, 0, 1_000_000, "生命健康每级增加的生命值");
             int resistance = settings.integer("revivalResistanceLevel", 1, 256, "复活后抗性提升的等级（0 为关闭）");
             int seconds = settings.integer("revivalResistanceSeconds", 180, Integer.MAX_VALUE / 20,
                 "复活后抗性提升的时长（秒，0 为关闭）");
             int healPrice = settings.integer("healExperienceCost", 10, Integer.MAX_VALUE, "人物属性卡回血经验费用");
-            double lifeBase = settings.decimal("lifeMultiplierBase", 2, 1, 1_000_000, "生命倍率底数");
+            var lifeGrowth = multiplierGrowth(settings, "lifeMultiplier", "生命倍率");
             var maxLevels = new EnumMap<Skill, Integer>(Skill.class);
             for (Skill skill : CONFIGURABLE_MAX) {
                 maxLevels.put(skill, settings.integer("skill." + skill.id() + ".maxLevel", skill.max, 100_000,
@@ -102,11 +102,19 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             settings.appendComments(path);
             return new SkillConfig(upgrade, drops, cooldown, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction, timing, heatRay, BlockRules.load(path.resolveSibling("block-rules.properties")),
+                Map.copyOf(prices), healPrice, lifeGrowth, experienceGain, reduction, timing, heatRay, BlockRules.load(path.resolveSibling("block-rules.properties")),
                 entityReach, blockReach);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
+    }
+
+    private static MultiplierGrowth multiplierGrowth(Settings settings, String prefix, String label) {
+        return new MultiplierGrowth(
+            settings.integer(prefix + "Mode", 1, 1, 3, label + "成长方式（1 固定加值、2 按等级累加、3 逐级倍增）"),
+            settings.decimal(prefix + "Increase", 1, 0, 1_000_000, label + "方式一每级增加的倍率"),
+            settings.decimal(prefix + "LevelFactor", 1, 0, 1_000_000, label + "方式二每级增加新等级乘以此系数"),
+            settings.decimal(prefix + "Base", 2, 1, 1_000_000, label + "方式三每级乘以上一级倍率的倍数"));
     }
 
     private static HeatRay.Growth growth(Settings settings, String prefix, int base, int increase, String label) {

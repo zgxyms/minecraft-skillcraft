@@ -12,7 +12,7 @@ final class SkillDescriptions {
                 + AttributeDetails.number(data.damageReductionFactor()) + " 的生效等级次方。当前倍率约为 "
                 + AttributeDetails.number(Math.pow(data.damageReductionFactor(), active))
                 + "。技能生效时，低于 1 点的伤害免疫。";
-            case DAMAGE -> "在护甲、抗性和吸收结算前，伤害乘以 " + data.damageBase() + " 的生效等级次方。当前：×" + data.damageBase() + "^" + active + "。";
+            case DAMAGE -> "在护甲、抗性和吸收结算前，将伤害乘以当前倍率。当前：×" + AttributeDetails.number(data.damageMultiplier()) + "。";
             case EXPERIENCE_GAIN -> "每在线生效 " + seconds(data.experienceGainInterval()) + " 秒获得 " + data.experienceGainPoints() + " 点基础经验，享受经验倍率。";
             case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";
             case JUMP -> effect("对应等级的跳跃提升，提高跳跃高度。", active);
@@ -36,7 +36,7 @@ final class SkillDescriptions {
                 + (active == 0 ? "未生效" : "×" + active) + "。";
             case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。当前生效：" + active + " 级。";
             case REPAIR -> "每 " + seconds(data.repairInterval()) + " 秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前最多修复：" + Math.min(100, active) + "%。";
-            case LIFE_MULTIPLIER -> "将最大生命值乘以 " + data.lifeBase() + " 的生效等级次方。";
+            case LIFE_MULTIPLIER -> "将最大生命值乘以当前倍率。当前：×" + AttributeDetails.number(data.lifeMultiplier()) + "。";
             case TELEPORT -> "按快捷键朝准星指向的位置瞬移，无冷却，成功后获得 1 秒缓降。当前最大距离："
                 + TeleportSkill.range(active) + " 格。";
             case NORMAL_MINING -> "取消水下和悬空的挖掘惩罚，完全免疫挖掘疲劳。";

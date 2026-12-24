@@ -239,9 +239,9 @@ public final class Skillcraft implements ModInitializer {
         ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player),
             free ? 0 : config.upgradeMultiplier(), levels, enabled, maxima, configuredMaxima, multipliers, locked,
             state.immunityMask(), FreeUpgrades.eligible(player), free,
-            state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
+            state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageGrowth().multiplier(state.active(Skill.DAMAGE)),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
-            config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices,
+            config.revivalResistanceSeconds(), config.healPrice(), config.lifeGrowth().multiplier(state.active(Skill.LIFE_MULTIPLIER)), nextPrices,
             config.experienceGain().points(state.active(Skill.EXPERIENCE_GAIN)), config.damageReductionFactor(), config.timing().factor(),
             (int) SkillTiming.ticks(state, 60), (int) SkillTiming.ticks(state, 1),
             SkillTiming.ticks(state, config.bufferCooldownSeconds()), config.heatRay().hitDamage(state.active(Skill.HEAT_RAY)),
@@ -326,14 +326,14 @@ public final class Skillcraft implements ModInitializer {
         return reduced < 1 ? 0 : reduced;
     }
 
-    public static float applyDamageMultiplier(float damage, double base, int level) {
+    public static float applyDamageMultiplier(float damage, double multiplier) {
         if (!(damage > 0)) return damage;
-        return (float) Math.min(Float.MAX_VALUE, damage * Math.pow(base, level));
+        return (float) Math.min(Float.MAX_VALUE, damage * multiplier);
     }
 
     public static float scaleDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && !(source instanceof HeatRay.Damage) && source.getEntity() instanceof ServerPlayer attacker) {
-            return applyDamageMultiplier(damage, config.damageBase(), state(attacker).active(Skill.DAMAGE));
+            return applyDamageMultiplier(damage, config.damageGrowth().multiplier(state(attacker).active(Skill.DAMAGE)));
         }
         return damage;
     }

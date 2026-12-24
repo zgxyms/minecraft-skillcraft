@@ -29,7 +29,7 @@ public final class SkillAttributes {
             Math.min(Integer.MAX_VALUE, Skillcraft.config().blockReach().value(skills.active(Skill.BLOCK_REACH))));
         set(player, Attributes.ATTACK_DAMAGE, STRENGTH, skills.active(Skill.STRENGTH) * Skillcraft.config().strengthPerLevel());
         set(player, Attributes.MAX_HEALTH, HEALTH, skills.active(Skill.HEALTH) * Skillcraft.config().healthPerLevel());
-        double multiplier = Math.min(Float.MAX_VALUE, Math.pow(Skillcraft.config().lifeBase(), skills.active(Skill.LIFE_MULTIPLIER)));
+        double multiplier = Math.min(Float.MAX_VALUE, Skillcraft.config().lifeGrowth().multiplier(skills.active(Skill.LIFE_MULTIPLIER)));
         set(player, Attributes.MAX_HEALTH, LIFE_MULTIPLIER, multiplier - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }
