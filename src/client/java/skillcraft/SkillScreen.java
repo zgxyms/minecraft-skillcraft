@@ -33,6 +33,8 @@ final class SkillScreen extends Screen {
         var dust = addRenderableWidget(Button.builder(Component.literal("尘"), clicked -> SkillClient.send(0, 6))
             .bounds(34, 6, 24, 20).build());
         dust.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个浮世之尘")));
+        addRenderableWidget(Button.builder(Component.literal("免疫设置"), clicked -> openImmunity())
+            .bounds(width - 61, 6, 55, 20).build());
         int columns = Math.clamp((width - 8) / 43, 1, 6);
         int rows = Math.max(1, (height - 74) / 23);
         int pageSize = columns * rows;
@@ -56,6 +58,10 @@ final class SkillScreen extends Screen {
         updateButtons();
     }
 
+    private void openImmunity() {
+        minecraft.gui.setScreen(new ImmunityScreen(this));
+    }
+
     private void changePage(int direction) {
         page += direction;
         rebuildWidgets();
@@ -70,7 +76,8 @@ final class SkillScreen extends Screen {
             else if (input.hasShiftDown()) operation = 1;
         }
         if (skill == Skill.IMMUNITY && operation <= 1) {
-            minecraft.gui.setScreen(new ImmunityScreen(this, operation == 1));
+            SkillClient.send(skill.ordinal(), operation);
+            openImmunity();
             return;
         }
         SkillClient.send(skill.ordinal(), operation);
@@ -139,6 +146,7 @@ final class SkillScreen extends Screen {
         return false;
     }
 }
+
 
 
 

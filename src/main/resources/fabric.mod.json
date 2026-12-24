@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "skillcraft",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "name": "Skillcraft",
   "environment": "*",
   "entrypoints": {
@@ -23,5 +23,6 @@
   },
   "icon": "assets/skillcraft/icon.png"
 }
+
 
 

@@ -8,17 +8,14 @@ import net.minecraft.network.chat.Component;
 
 final class ImmunityScreen extends Screen {
     private final SkillScreen parent;
-    private final boolean bulk;
     private final EnumMap<Immunity, Button> buttons = new EnumMap<>(Immunity.class);
     private SkillPackets.Snapshot awaiting;
     private int awaitingTicks;
     private int page;
-    private int initialLevel = -1;
 
-    ImmunityScreen(SkillScreen parent, boolean bulk) {
+    ImmunityScreen(SkillScreen parent) {
         super(Component.literal("选择免疫效果"));
         this.parent = parent;
-        this.bulk = bulk;
     }
 
     @Override
@@ -57,7 +54,8 @@ final class ImmunityScreen extends Screen {
         if (awaiting != null) return;
         awaiting = SkillClient.snapshot;
         awaitingTicks = 0;
-        SkillClient.send(option.ordinal(), 7);
+        boolean selected = awaiting != null && (awaiting.immunities() & option.bit()) != 0;
+        SkillClient.send(option.ordinal(), selected ? 8 : 7);
         update();
     }
 
@@ -65,11 +63,10 @@ final class ImmunityScreen extends Screen {
         var data = SkillClient.snapshot;
         if (data == null) return;
         int level = data.levels()[Skill.IMMUNITY.ordinal()];
-        if (initialLevel < 0) initialLevel = level;
-        boolean affordable = level < Skill.IMMUNITY.max && data.experience() >= (level + 1) * data.multiplier();
+        boolean hasFreeSlot = Integer.bitCount(data.immunities()) < level;
         for (var entry : buttons.entrySet()) {
             boolean selected = (data.immunities() & entry.getKey().bit()) != 0;
-            entry.getValue().active = !selected && affordable && awaiting == null;
+            entry.getValue().active = (selected || hasFreeSlot) && awaiting == null;
             entry.getValue().setMessage(Component.literal(entry.getKey().title + (selected ? " ✓" : "")));
         }
     }
@@ -77,16 +74,7 @@ final class ImmunityScreen extends Screen {
     @Override
     public void tick() {
         if (awaiting != null && (awaiting != SkillClient.snapshot || ++awaitingTicks > 40)) {
-            var data = SkillClient.snapshot;
             awaiting = null;
-            if (data != null) {
-                int level = data.levels()[Skill.IMMUNITY.ordinal()];
-                boolean finished = level >= Skill.IMMUNITY.max || data.experience() < (level + 1) * data.multiplier();
-                if (level > initialLevel && (!bulk || finished)) {
-                    onClose();
-                    return;
-                }
-            }
         }
         update();
     }
@@ -97,8 +85,7 @@ final class ImmunityScreen extends Screen {
         var data = SkillClient.snapshot;
         if (data != null) {
             int level = data.levels()[Skill.IMMUNITY.ordinal()];
-            String details = level == Skill.IMMUNITY.max ? "已满级" :
-                "第 " + (level + 1) + " 级 · " + ((level + 1) * data.multiplier()) + " 点经验";
+            String details = "已选 " + Integer.bitCount(data.immunities()) + " / " + level + " · 再点击已选项可取消";
             graphics.centeredText(font, details, width / 2, 21, 0xFFB9D6FF);
         }
         super.extractRenderState(graphics, x, y, partialTick);
@@ -114,3 +101,4 @@ final class ImmunityScreen extends Screen {
         return false;
     }
 }
+

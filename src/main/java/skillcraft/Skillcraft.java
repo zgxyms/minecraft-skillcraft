@@ -90,11 +90,9 @@ public final class Skillcraft implements ModInitializer {
             sync(player);
             return;
         }
-        if (action.operation() == 7) {
+        if (action.operation() == 7 || action.operation() == 8) {
             if (player.isAlive() && action.skill() >= 0 && action.skill() < Immunity.OPTIONS.length) {
-                int balance = Experience.balance(player);
-                int delta = state(player).purchaseImmunity(Immunity.OPTIONS[action.skill()], balance, config.upgradeMultiplier());
-                if (delta != 0) Experience.setBalance(player, balance + delta);
+                state(player).selectImmunity(Immunity.OPTIONS[action.skill()], action.operation() == 7);
                 Immunity.tick(player);
                 sync(player);
             }
@@ -169,6 +167,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

@@ -17,7 +17,9 @@ public final class SkillState {
 
     public int immunityMask() {
         int mask = 0;
-        for (Immunity option : immunities) mask |= option.bit();
+        for (Immunity option : immunities) {
+            if (option != null) mask |= option.bit();
+        }
         return mask;
     }
 
@@ -25,13 +27,14 @@ public final class SkillState {
         return enabled(Skill.IMMUNITY) && immunities.contains(option);
     }
 
-    public int purchaseImmunity(Immunity option, int balance, int multiplier) {
-        if (immunities.contains(option) || immunities.size() == Skill.IMMUNITY.max) return 0;
-        int cost = (immunities.size() + 1) * multiplier;
-        if (cost > balance) return 0;
-        ledger(Skill.IMMUNITY).add(cost);
-        immunities.add(option);
-        return -cost;
+    public void selectImmunity(Immunity option, boolean selected) {
+        int current = immunities.indexOf(option);
+        if (!selected) {
+            if (current >= 0) immunities.set(current, null);
+        } else if (current < 0) {
+            int free = immunities.indexOf(null);
+            if (free >= 0) immunities.set(free, option);
+        }
     }
 
     private final EnumMap<Skill, List<Integer>> payments = new EnumMap<>(Skill.class);
@@ -60,11 +63,12 @@ public final class SkillState {
     public int change(Skill skill, int operation, int balance, int multiplier) {
         List<Integer> costs = ledger(skill);
         int delta = 0;
-        if (skill != Skill.IMMUNITY && (operation == 0 || operation == 1)) {
+        if (operation == 0 || operation == 1) {
             while (costs.size() < skill.max) {
                 int cost = (costs.size() + 1) * multiplier;
                 if (balance + delta < cost) break;
                 costs.add(cost);
+                if (skill == Skill.IMMUNITY) immunities.add(null);
                 delta -= cost;
                 if (operation == 0) break;
             }
@@ -93,7 +97,7 @@ public final class SkillState {
             data.putBoolean("drop_copies", dropCopiesAutomatically);
             data.store("copy_item", net.minecraft.world.item.ItemStack.CODEC, pendingCopies);
         }
-        data.putIntArray("immunity_choices", immunities.stream().mapToInt(Immunity::ordinal).toArray());
+        data.putIntArray("immunity_choices", immunities.stream().mapToInt(option -> option == null ? -1 : option.ordinal()).toArray());
         for (Skill skill : Skill.values()) {
             data.putIntArray(skill.id(), ledger(skill).stream().mapToInt(Integer::intValue).toArray());
             data.putBoolean(skill.id() + "_enabled", enabled(skill));
@@ -116,14 +120,12 @@ public final class SkillState {
             }
             if (!data.getBooleanOr(skill.id() + "_enabled", skill != Skill.INSTANT_KILL)) disabled.add(skill);
         }
-        List<Integer> immunityCosts = ledger(Skill.IMMUNITY);
-        for (int choice : data.getIntArray("immunity_choices").orElseGet(() -> new int[0])) {
-            if (immunities.size() == immunityCosts.size() || choice < 0 || choice >= Immunity.OPTIONS.length) break;
-            Immunity option = Immunity.OPTIONS[choice];
-            if (immunities.contains(option)) break;
-            immunities.add(option);
+        int[] choices = data.getIntArray("immunity_choices").orElseGet(() -> new int[0]);
+        for (int slot = 0; slot < level(Skill.IMMUNITY); slot++) {
+            int id = slot < choices.length ? choices[slot] : -1;
+            Immunity option = id >= 0 && id < Immunity.OPTIONS.length ? Immunity.OPTIONS[id] : null;
+            immunities.add(option != null && !immunities.contains(option) ? option : null);
         }
-        immunityCosts.subList(immunities.size(), immunityCosts.size()).clear();
     }
 
     public void copyFrom(SkillState old) {
@@ -142,6 +144,7 @@ public final class SkillState {
         SkillState skillcraft$getState();
     }
 }
+
 
 
 
