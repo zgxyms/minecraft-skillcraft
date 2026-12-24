@@ -14,11 +14,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
 
 public final class HeatRay {
     private static final double BEAM_RADIUS = 0.08;
 
     private HeatRay() {}
+
+    public static final class BeamCollisionContext extends EntityCollisionContext {
+        private BeamCollisionContext(ServerPlayer player) {
+            super(player, false, false);
+        }
+    }
 
     record Growth(int mode, double base, double increase, double levelFactor, double growthFactor) {
         double value(int level) {
@@ -150,7 +157,7 @@ public final class HeatRay {
 
     private static BlockHitResult clipLoaded(ServerPlayer player, Vec3 from, Vec3 to) {
         ServerLevel world = player.level();
-        var context = new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player);
+        var context = new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, new BeamCollisionContext(player));
         return BlockGetter.traverseBlocks(from, to, context, (ray, pos) -> {
             int chunkX = SectionPos.blockToSectionCoord(pos.getX());
             int chunkZ = SectionPos.blockToSectionCoord(pos.getZ());
