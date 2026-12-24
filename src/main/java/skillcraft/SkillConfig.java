@@ -10,7 +10,7 @@ import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
 record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownSeconds,
-                   int bufferThresholdPercent, int dustPrice, double strengthPerLevel,
+                   int bufferThresholdPercent, int dustPrice, boolean dustRedeemExperienceMultiplier, double strengthPerLevel,
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
@@ -46,6 +46,8 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             int cooldown = settings.integer("lifeBufferCooldownSeconds", 180, Integer.MAX_VALUE, "生命缓冲冷却（秒）");
             int threshold = settings.integer("lifeBufferThresholdPercent", 10, 100, "生命缓冲触发血量门槛（%）");
             int price = settings.integer("dustExperienceCost", 100, Integer.MAX_VALUE, "两种尘共用的单个兑换经验");
+            boolean redeemMultiplier = settings.flag("dustRedeemExperienceMultiplier",
+                "右键回收浮世之尘和遗世之尘时是否应用经验倍率技能");
             double strength = settings.decimal("strengthPerLevel", 3, 0, 1_000_000, "力量每级增加的攻击力");
             double damage = settings.decimal("damageMultiplierBase", 2, 1, 1_000_000, "伤害倍率的底数");
             double projectile = settings.decimal("projectilePowerPerLevel", 3, 0, 1_000_000, "投射强击每级增加的伤害");
@@ -77,7 +79,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                     multiplier, 1024, skill.title + "的独立升级经验倍率（与全局倍率相乘）"));
             }
             settings.appendComments(path);
-            return new SkillConfig(upgrade, drops, cooldown, threshold, price, strength, damage, projectile,
+            return new SkillConfig(upgrade, drops, cooldown, threshold, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
                 Map.copyOf(prices), healPrice, lifeBase);
         } catch (IOException failure) {
@@ -90,6 +92,14 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
     private record Settings(Properties values, Map<String, Entry> entries) {
         Settings(Properties values) {
             this(values, new LinkedHashMap<>());
+        }
+
+        boolean flag(String key, String description) {
+            entries.put(key, new Entry("false", description + "，true 开启，false 关闭"));
+            String text = value(key, "false").trim();
+            if (text.equalsIgnoreCase("true")) return true;
+            if (!text.equalsIgnoreCase("false")) Skillcraft.LOGGER.warn("Invalid {}; using false", key);
+            return false;
         }
 
         int integer(String key, int fallback, int max, String description) {

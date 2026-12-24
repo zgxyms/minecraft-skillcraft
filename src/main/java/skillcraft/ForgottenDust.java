@@ -5,13 +5,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
-final class ForgottenDust extends Item {
+final class ForgottenDust extends DustUse {
     private static final int[] COLORS = {0xF4F5FD, 0xEE315E, 0x7650A5};
 
     ForgottenDust(Properties properties) {
@@ -21,7 +20,7 @@ final class ForgottenDust extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         if (DustFlight.erasingChord(player)) return InteractionResult.PASS;
-        return DustUse.redeem(this, player, hand);
+        return super.use(level, player, hand);
     }
 
     @Override

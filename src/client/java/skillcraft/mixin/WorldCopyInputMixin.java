@@ -23,9 +23,28 @@ abstract class WorldCopyInputMixin {
     @Shadow public LocalPlayer player;
     @Shadow public HitResult hitResult;
     @Shadow private int rightClickDelay;
+    @Shadow @org.spongepowered.asm.mixin.Final public net.minecraft.client.Options options;
+    @org.spongepowered.asm.mixin.Unique private boolean skillcraft$dustHeld;
+
+    @Inject(method = "handleKeybinds", at = @At("HEAD"))
+    private void skillcraft$resetDustPress(CallbackInfo ci) {
+        if (!options.keyUse.isDown()) skillcraft$dustHeld = false;
+    }
+
+    @Inject(method = "startUseItem", at = @At("RETURN"))
+    private void skillcraft$trackDustPress(CallbackInfo ci) {
+        if (player != null && player.isUsingItem()
+                && (player.getUseItem().is(Creation.dust) || player.getUseItem().is(Creation.forgottenDust))) {
+            skillcraft$dustHeld = options.keyUse.isDown();
+        }
+    }
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void skillcraft$copyDroppedItem(CallbackInfo ci) {
+        if (skillcraft$dustHeld && options.keyUse.isDown()) {
+            ci.cancel();
+            return;
+        }
         if (player == null || player.isSpectator() || player.isHandsBusy()) return;
         if (DustFlight.canErase(player) && DustFlight.erasingChord(player)
                 && ClientPlayNetworking.canSend(SkillPackets.EraseTarget.TYPE)) {
