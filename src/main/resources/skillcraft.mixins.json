@@ -20,7 +20,8 @@
     "SkillFlightMixin",
     "SkillFlightMovementMixin",
     "CobwebImmunityMixin",
-    "DustFlightMixin"
+    "DustFlightMixin",
+    "ProjectileInstantKillMixin"
   ],
   "injectors": {
     "defaultRequire": 1

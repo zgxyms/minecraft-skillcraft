@@ -74,24 +74,24 @@ public final class Skillcraft implements ModInitializer {
                     || target == attacker || state(attacker).active(Skill.INSTANT_KILL) == 0
                     || !attacker.isWithinEntityInteractionRange(target, 0)) return InteractionResult.PASS;
 
-            if (target instanceof LivingEntity living) {
-                if (living instanceof ServerPlayer victim && revive(victim)) {
-                    state(attacker).consume(Skill.INSTANT_KILL);
-                    sync(attacker);
-                    return InteractionResult.SUCCESS;
-                }
-                living.setLastHurtByPlayer(attacker, 100);
-                living.setHealth(0);
-                living.die(attacker.damageSources().playerAttack(attacker));
-            } else {
-                target.kill(serverLevel);
-            }
-            if (!target.isAlive()) {
+            if (instantKill(attacker, target, serverLevel)) {
                 state(attacker).consume(Skill.INSTANT_KILL);
                 sync(attacker);
             }
             return InteractionResult.SUCCESS;
         });
+    }
+
+    public static boolean instantKill(ServerPlayer attacker, net.minecraft.world.entity.Entity target, ServerLevel level) {
+        if (target instanceof LivingEntity living) {
+            if (living instanceof ServerPlayer victim && revive(victim)) return true;
+            living.setLastHurtByPlayer(attacker, 100);
+            living.setHealth(0);
+            living.die(attacker.damageSources().playerAttack(attacker));
+        } else {
+            target.kill(level);
+        }
+        return !target.isAlive();
     }
 
     public static int clientExcavation;
@@ -208,6 +208,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

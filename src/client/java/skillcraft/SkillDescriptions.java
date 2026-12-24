@@ -17,7 +17,7 @@ final class SkillDescriptions {
             case RESISTANCE -> effect("对应等级的抗性提升，减免适用伤害。", active);
             case LOOTING -> "击杀时计入抢夺等级，空手也生效。附魔结算取技能与装备等级的乘积和加和中较大的一个。当前技能加成：" + active + " 级。";
             case FORTUNE -> "挖掘时计入时运等级，空手也可参与结算。附魔结算取乘积与加和中的较大值，仍须满足原版掉落条件。当前技能加成：" + active + " 级。";
-            case INSTANT_KILL -> "主手攻击时尝试秒杀目标，包括创造模式玩家。成功触发消耗 1 级；跳过生命缓冲，目标仍可用复活保命。当前剩余：" + active + " 次。";
+            case INSTANT_KILL -> "主手攻击或自己的发射物命中时尝试秒杀目标，包括创造模式玩家。成功触发消耗 1 级；跳过生命缓冲，目标仍可用复活保命。当前剩余：" + active + " 次。";
             case REVIVAL -> "致命伤害时消耗 1 级，恢复满血并获得 3 分钟抗性提升 I。当前剩余：" + active + " 次。";
             case LIFE_BUFFER -> "受击前生命值达到配置阈值时，优先于复活抵挡致命伤害，触发后进入冷却，保留血量向上取整。当前保留最大生命值的 " + active + "%。";
             case FLIGHT -> "在空中按住 Shift 滑翔，松开即结束。可用烟花助推。当前速度倍率："
@@ -65,4 +65,5 @@ final class SkillDescriptions {
         };
     }
 }
+
 

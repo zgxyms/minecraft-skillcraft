@@ -28,8 +28,17 @@ abstract class LivingMixin {
         }
     }
 
+    @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
+    private void skillcraft$skipNativeHitAfterRevival(ServerLevel level, DamageSource source, float amount,
+                                                      CallbackInfoReturnable<Boolean> result) {
+        if (skillcraft.ProjectileInstantKill.suppresses((LivingEntity) (Object) this, source)) {
+            result.setReturnValue(false);
+        }
+    }
+
     @ModifyVariable(method = "hurtServer", at = @At("HEAD"), argsOnly = true, index = 3)
     private float skillcraft$incomingDamage(float damage, ServerLevel level, DamageSource source, float original) {
         return Skillcraft.scaleDamage(Skillcraft.projectileDamage(damage, source), source);
     }
 }
+

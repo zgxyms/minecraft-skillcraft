@@ -1,6 +1,6 @@
 plugins { id 'net.fabricmc.fabric-loom' version '1.17.21' }
 
-version = '1.2.4'
+version = '1.2.5'
 group = 'skillcraft'
 base { archivesName = 'skillcraft-26.2' }
 
@@ -23,6 +23,7 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 java { withSourcesJar() }
+
 
 
 
