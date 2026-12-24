@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -33,7 +34,7 @@ abstract class MiningDropsMixin {
             if (mode == 1) experience += MiningMode.smelt(level, stack, drops::add);
             else MiningMode.silkDrop(player, player.getMainHandItem(), stack, drops::add);
         }
-        MiningMode.awardSmeltingExperience(player, experience);
+        MiningMode.spawnSmeltingExperience(level, Vec3.atCenterOf(pos), experience);
         return drops;
     }
 }

@@ -1,6 +1,8 @@
 package skillcraft;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -41,6 +43,7 @@ public final class TeleportSkill {
                     || world.getBlockCollisions(player, bounds).iterator().hasNext()) continue;
             player.connection.teleport(landing.x, landing.y, landing.z, player.getYRot(), player.getXRot());
             player.resetFallDistance();
+            player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20));
             return;
         }
     }

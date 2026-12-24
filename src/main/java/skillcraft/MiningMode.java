@@ -4,6 +4,8 @@ import java.util.function.Consumer;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -60,13 +62,13 @@ public final class MiningMode {
         return cooking.experience() * (double) drop.getCount();
     }
 
-    public static void awardSmeltingExperience(ServerPlayer player, double experience) {
+    public static void spawnSmeltingExperience(ServerLevel level, Vec3 position, double experience) {
         if (!(experience > 0)) return;
         // Match furnace XP rounding after totaling the amount smelted by this drop event.
         double whole = Math.floor(experience);
-        double rounded = whole + (player.getRandom().nextFloat() < experience - whole ? 1 : 0);
-        int points = (int) Math.min(rounded, Integer.MAX_VALUE - Experience.balance(player));
-        if (points > 0) player.giveExperiencePoints(points);
+        double rounded = whole + (level.getRandom().nextFloat() < experience - whole ? 1 : 0);
+        int points = (int) Math.min(rounded, Integer.MAX_VALUE);
+        if (points > 0) ExperienceOrb.award(level, position, points);
     }
 
     private static void emit(ItemStack stack, long count, Consumer<ItemStack> output) {

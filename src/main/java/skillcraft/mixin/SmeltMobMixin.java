@@ -24,7 +24,7 @@ abstract class SmeltMobMixin {
             double[] experience = {0};
             mob.dropFromLootTable(level, source, credited, table,
                 item -> experience[0] += MiningMode.smelt(level, item, output));
-            MiningMode.awardSmeltingExperience(player, experience[0]);
+            MiningMode.spawnSmeltingExperience(level, mob.position(), experience[0]);
         } else {
             mob.dropFromLootTable(level, source, credited, table, output);
         }
