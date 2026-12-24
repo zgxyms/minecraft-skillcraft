@@ -28,7 +28,7 @@ final class WorldlyDust extends Item {
             int balance = Experience.balance(serverPlayer);
             if (!dust.is(this) || balance == Integer.MAX_VALUE) return InteractionResult.FAIL;
             dust.shrink(1);
-            Experience.setBalance(serverPlayer, balance + 1);
+            serverPlayer.giveExperiencePoints(1);
             Skillcraft.sync(serverPlayer);
         }
         return InteractionResult.SUCCESS;
@@ -65,5 +65,6 @@ final class WorldlyDust extends Item {
         lines.accept(Component.translatable("tooltip.skillcraft.worldly_dust.copy").withColor(0xAAAAAA));
     }
 }
+
 
 
