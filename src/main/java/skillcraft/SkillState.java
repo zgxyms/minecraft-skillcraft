@@ -70,19 +70,43 @@ public final class SkillState {
         }
         if (operation == 2 || operation == 3) {
             while (!costs.isEmpty() && (long) balance + delta + costs.getLast() <= Integer.MAX_VALUE) {
-                delta += costs.removeLast();
-                if (skill == Skill.IMMUNITY && !immunities.isEmpty()) immunities.removeLast();
+                delta += removeLevel(skill, costs);
                 if (operation == 2) break;
             }
         }
         return delta;
     }
 
-    public void consume(Skill skill) {
-        if (active(skill) > 0) {
-            ledger(skill).removeLast();
-            if (skill == Skill.IMMUNITY && !immunities.isEmpty()) immunities.removeLast();
+    public static long upgradeCost(int from, int target, int multiplier) {
+        long count = (long) target - from;
+        return count * ((long) from + 1 + target) / 2 * multiplier;
+    }
+
+    public int changeTo(Skill skill, int target, int balance, int multiplier) {
+        if (target < 0 || target > skill.max) return 0;
+        List<Integer> costs = ledger(skill);
+        int current = costs.size();
+        if (target > current) {
+            long charge = upgradeCost(current, target, multiplier);
+            if (charge > balance) return 0;
+            for (int level = current + 1; level <= target; level++) costs.add(level * multiplier);
+            return -(int) charge;
         }
+
+        long refund = 0;
+        for (int index = target; index < current; index++) refund += costs.get(index);
+        if (balance + refund > Integer.MAX_VALUE) return 0;
+        while (costs.size() > target) removeLevel(skill, costs);
+        return (int) refund;
+    }
+
+    private int removeLevel(Skill skill, List<Integer> costs) {
+        if (skill == Skill.IMMUNITY && !immunities.isEmpty()) immunities.removeLast();
+        return costs.removeLast();
+    }
+
+    public void consume(Skill skill) {
+        if (active(skill) > 0) removeLevel(skill, ledger(skill));
     }
 
     public void save(ValueOutput root) {
@@ -140,6 +164,7 @@ public final class SkillState {
         SkillState skillcraft$getState();
     }
 }
+
 
 
 

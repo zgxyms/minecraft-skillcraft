@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import skillcraft.Experience;
 import skillcraft.Skill;
 import skillcraft.SkillState;
+import skillcraft.SkillAttributes;
 import skillcraft.Skillcraft;
 
 @Mixin(ServerPlayer.class)
@@ -25,6 +26,9 @@ abstract class ServerPlayerMixin implements SkillState.Owner {
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void skillcraft$load(ValueInput data, CallbackInfo ci) {
         skillcraft$state.load(data);
+        ServerPlayer player = (ServerPlayer) (Object) this;
+        SkillAttributes.apply(player);
+        player.setHealth(data.getFloatOr("Health", player.getHealth()));
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
@@ -35,6 +39,7 @@ abstract class ServerPlayerMixin implements SkillState.Owner {
     @Inject(method = "restoreFrom", at = @At("TAIL"))
     private void skillcraft$copy(ServerPlayer old, boolean alive, CallbackInfo ci) {
         skillcraft$state.copyFrom(Skillcraft.state(old));
+        SkillAttributes.apply((ServerPlayer) (Object) this);
         Skillcraft.sync((ServerPlayer) (Object) this);
     }
 
@@ -51,3 +56,4 @@ abstract class ServerPlayerMixin implements SkillState.Owner {
         ci.cancel();
     }
 }
+

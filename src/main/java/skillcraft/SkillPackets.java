@@ -23,6 +23,21 @@ public final class SkillPackets {
         }
     }
 
+    public record Target(int skill, int level) implements CustomPacketPayload {
+        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level"));
+        public static final StreamCodec<FriendlyByteBuf, Target> CODEC = StreamCodec.of(
+            (buffer, target) -> {
+                buffer.writeVarInt(target.skill);
+                buffer.writeVarInt(target.level);
+            },
+            buffer -> new Target(buffer.readVarInt(), buffer.readVarInt()));
+
+        @Override
+        public Type<Target> type() {
+            return TYPE;
+        }
+    }
+
     public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled, int immunities)
             implements CustomPacketPayload {
         public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v2"));
@@ -55,4 +70,5 @@ public final class SkillPackets {
         }
     }
 }
+
 

@@ -33,15 +33,19 @@ public final class Skillcraft implements ModInitializer {
         Attributes.ATTACK_DAMAGE.value().setSyncable(true);
         Creation.register();
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Action.TYPE, SkillPackets.Action.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Target.TYPE, SkillPackets.Target.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.Snapshot.TYPE, SkillPackets.Snapshot.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Action.TYPE,
             (action, context) -> handle(context.player(), action));
+        ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Target.TYPE,
+            (target, context) -> setTarget(context.player(), target));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             boolean repairTick = server.getTickCount() % 20 == 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.isAlive()) {
+                    SkillAttributes.apply(player);
                     updateEffects(player);
                     Immunity.tick(player);
                     if (repairTick) Repair.tick(player);
@@ -110,8 +114,23 @@ public final class Skillcraft implements ModInitializer {
             int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier());
             if (delta != 0) Experience.setBalance(player, balance + delta);
         }
-        if (skill == Skill.IMMUNITY) Immunity.tick(player);
+        refreshSkill(player, skill);
         sync(player);
+    }
+
+    private static void setTarget(ServerPlayer player, SkillPackets.Target packet) {
+        if (!player.isAlive() || packet.skill() < 0 || packet.skill() >= SKILLS.length) return;
+        Skill skill = SKILLS[packet.skill()];
+        int balance = Experience.balance(player);
+        int delta = state(player).changeTo(skill, packet.level(), balance, config.upgradeMultiplier());
+        if (delta != 0) Experience.setBalance(player, balance + delta);
+        refreshSkill(player, skill);
+        sync(player);
+    }
+
+    private static void refreshSkill(ServerPlayer player, Skill skill) {
+        if (skill == Skill.IMMUNITY) Immunity.tick(player);
+        if (skill == Skill.STRENGTH || skill == Skill.HEALTH) SkillAttributes.apply(player);
     }
 
     public static void sync(ServerPlayer player) {
@@ -169,6 +188,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

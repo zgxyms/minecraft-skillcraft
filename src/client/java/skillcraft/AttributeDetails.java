@@ -36,7 +36,10 @@ final class AttributeDetails {
         for (var modifier : modifiers) {
             if (modifier.id().getNamespace().equals("minecraft") && modifier.id().getPath().equals("effect.strength")) {
                 row(rows, "其中力量效果", signed(modifier.amount()));
-                break;
+            } else if (modifier.id().equals(SkillAttributes.STRENGTH)) {
+                row(rows, "其中力量技能", signed(modifier.amount()));
+            } else if (modifier.id().equals(SkillAttributes.HEALTH)) {
+                row(rows, "其中生命健康技能", signed(modifier.amount()));
             }
         }
         row(rows, "基础倍率", signed(baseMultiplier * 100) + "%");
@@ -79,5 +82,6 @@ final class AttributeDetails {
         return (value >= 0 ? "+" : "") + number(value);
     }
 }
+
 
 

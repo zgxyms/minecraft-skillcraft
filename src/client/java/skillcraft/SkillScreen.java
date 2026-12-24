@@ -60,7 +60,7 @@ final class SkillScreen extends Screen {
         updateButtons();
     }
 
-    private void openImmunity() {
+    void openImmunity() {
         minecraft.gui.setScreen(new ImmunityScreen(this));
     }
 
@@ -109,6 +109,14 @@ final class SkillScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
+        if (click.button() == 1 && SkillClient.snapshot != null) {
+            for (var entry : cards.entrySet()) {
+                if (entry.getValue().isMouseOver(click.x(), click.y())) {
+                    minecraft.gui.setScreen(new TargetLevelScreen(this, entry.getKey()));
+                    return true;
+                }
+            }
+        }
         input = click;
         try {
             return super.mouseClicked(click, doubleClick);
@@ -183,6 +191,7 @@ final class SkillScreen extends Screen {
         }
     }
 }
+
 
 
 

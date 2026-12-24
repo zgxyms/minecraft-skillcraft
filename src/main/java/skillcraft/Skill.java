@@ -6,11 +6,11 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 
 public enum Skill {
-    STRENGTH(256, MobEffects.STRENGTH, "力量"),
+    STRENGTH(10000, null, "力量"),
     JUMP(10, MobEffects.JUMP_BOOST, "跳跃提升"),
     SPEED(10, MobEffects.SPEED, "速度"),
     REGENERATION(256, MobEffects.REGENERATION, "生命恢复"),
-    HEALTH(256, MobEffects.HEALTH_BOOST, "生命健康"),
+    HEALTH(10000, null, "生命健康"),
     DOLPHIN(1, MobEffects.DOLPHINS_GRACE, "海豚恩惠"),
     LOOTING(256, null, "抢夺"),
     HASTE(10, MobEffects.HASTE, "匆忙"),
@@ -41,6 +41,7 @@ public enum Skill {
         return name().toLowerCase(Locale.ROOT);
     }
 }
+
 
 
 
