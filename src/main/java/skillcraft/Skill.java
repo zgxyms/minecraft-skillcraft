@@ -24,12 +24,13 @@ public enum Skill {
     IMMUNITY(27, null, "免疫"),
     PROJECTILE_POWER(1000, null, "投射强击"),
     FLIGHT(20, null, "飞翔"),
-    LIFE_BUFFER(1000, null, "生命缓冲"),
+    LIFE_BUFFER(100, null, "生命缓冲"),
     LIFE_MULTIPLIER(30, null, "生命倍率"),
     TELEPORT(10, null, "瞬移"),
     SMELT_SILK(1, null, "熔炼/精准"),
     EXPERIENCE_GAIN(1000, null, "经验增加"),
-    DAMAGE_REDUCTION(100, null, "伤害减免");
+    DAMAGE_REDUCTION(100, null, "伤害减免"),
+    COOLDOWN_REDUCTION(50, null, "冷却变短");
 
     public final int max;
     public final Holder<MobEffect> effect;

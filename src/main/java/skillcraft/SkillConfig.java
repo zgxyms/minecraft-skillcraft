@@ -10,13 +10,13 @@ import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
 record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownSeconds,
-                   int bufferThresholdPercent, int dustPrice, boolean dustRedeemExperienceMultiplier, double strengthPerLevel,
+                   int dustPrice, boolean dustRedeemExperienceMultiplier, double strengthPerLevel,
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
-                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor) {
+                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor, SkillTiming timing) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
-        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION};
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION, Skill.COOLDOWN_REDUCTION};
 
     int maxLevel(Skill skill) {
         return maxLevels.getOrDefault(skill, skill.max);
@@ -44,7 +44,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             int upgrade = settings.integer("upgradeExperienceMultiplier", 1, 1024, "全局升级经验倍率");
             int drops = settings.integer("copyDropLimit", 6400, Integer.MAX_VALUE, "单次复制掉落上限（件）");
             int cooldown = settings.integer("lifeBufferCooldownSeconds", 180, Integer.MAX_VALUE, "生命缓冲冷却（秒）");
-            int threshold = settings.integer("lifeBufferThresholdPercent", 10, 100, "生命缓冲触发血量门槛（%）");
+            var timing = new SkillTiming(settings.amount("cooldownReductionFactor", "0.9", 0, 1, "冷却变短每级的时间倍率"));
             int price = settings.integer("dustExperienceCost", 100, Integer.MAX_VALUE, "两种尘共用的单个兑换经验");
             boolean redeemMultiplier = settings.flag("dustRedeemExperienceMultiplier",
                 "右键回收浮世之尘和遗世之尘时是否应用经验倍率技能");
@@ -67,7 +67,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             var prices = new EnumMap<Skill, UpgradePrice>(Skill.class);
             for (Skill skill : Skill.values()) {
                 int multiplier = switch (skill) {
-                    case DAMAGE, LIFE_MULTIPLIER, CREATION, EXPERIENCE -> 10;
+                    case DAMAGE, LIFE_MULTIPLIER, CREATION, EXPERIENCE, COOLDOWN_REDUCTION -> 10;
                     default -> 1;
                 };
                 String prefix = "skill." + skill.id() + ".";
@@ -87,9 +87,9 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                 settings.amount(gain + "rewardLevelFactor", 1, 0, "方式二每级增加新等级乘以此系数的基础经验"),
                 settings.amount(gain + "rewardGrowthFactor", "1.5", 0, "方式三每级乘以上一级基础经验的倍率"));
             settings.appendComments(path);
-            return new SkillConfig(upgrade, drops, cooldown, threshold, price, redeemMultiplier, strength, damage, projectile,
+            return new SkillConfig(upgrade, drops, cooldown, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction);
+                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction, timing);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
@@ -143,13 +143,17 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
         }
 
         java.math.BigDecimal amount(String key, String fallback, int min, String description) {
-            entries.put(key, new Entry(fallback, description + "，范围 " + min + "～1000000"));
+            return amount(key, fallback, min, 1_000_000, description);
+        }
+
+        java.math.BigDecimal amount(String key, String fallback, int min, int max, String description) {
+            entries.put(key, new Entry(fallback, description + "，范围 " + min + "～" + max));
             try {
                 String raw = value(key, fallback).trim();
                 if (raw.matches("\\+?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)")) {
                     var amount = new java.math.BigDecimal(raw);
                     if (amount.compareTo(java.math.BigDecimal.valueOf(min)) >= 0
-                            && amount.compareTo(java.math.BigDecimal.valueOf(1_000_000)) <= 0) return amount;
+                            && amount.compareTo(java.math.BigDecimal.valueOf(max)) <= 0) return amount;
                 }
             } catch (NumberFormatException ignored) {}
             Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);

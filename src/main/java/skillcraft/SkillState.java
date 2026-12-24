@@ -12,6 +12,8 @@ public final class SkillState {
     public net.minecraft.world.item.ItemStack pendingCopies = net.minecraft.world.item.ItemStack.EMPTY;
     public long copiesRemaining;
     long lifeBufferReadyAt;
+    long lifeBufferImmuneUntil;
+    int repairTicks;
     int miningMode;
     int experienceGainTicks;
     long pendingRefund;
@@ -200,6 +202,8 @@ public final class SkillState {
         data.putInt("mining_mode", miningMode);
         data.putInt("experience_gain_ticks", experienceGainTicks);
         data.putLong("life_buffer_ready_at", lifeBufferReadyAt);
+        data.putLong("life_buffer_immune_until", lifeBufferImmuneUntil);
+        data.putInt("repair_ticks", repairTicks);
         data.putLong("pending_refund", pendingRefund);
         data.putInt("dust_locks", dustLocks);
         data.putInt("immunity_locks", immunityLocks);
@@ -218,6 +222,8 @@ public final class SkillState {
         experienceGainTicks = Math.clamp(data.getIntOr("experience_gain_ticks", 0), 0, 1199);
         miningMode = Math.clamp(data.getIntOr("mining_mode", 0), 0, 2);
         lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
+        lifeBufferImmuneUntil = Math.max(0, data.getLongOr("life_buffer_immune_until", 0));
+        repairTicks = Math.clamp(data.getIntOr("repair_ticks", 0), 0, 19);
         freeUpgradeAccess = Math.clamp(data.getIntOr("free_upgrade_access", 0), -1, 1);
         freeUpgradesEnabled = freeUpgradeAccess != -1 && data.getBooleanOr("free_upgrades_enabled", false);
         pendingRefund = Math.max(0, data.getLongOr("pending_refund", 0));
@@ -264,6 +270,8 @@ public final class SkillState {
         miningMode = old.miningMode;
         experienceGainTicks = old.experienceGainTicks;
         lifeBufferReadyAt = old.lifeBufferReadyAt;
+        lifeBufferImmuneUntil = old.lifeBufferImmuneUntil;
+        repairTicks = old.repairTicks;
         pendingRefund = old.pendingRefund;
         dustLocks = old.dustLocks;
         immunityLocks = old.immunityLocks;

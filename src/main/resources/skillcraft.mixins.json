@@ -6,6 +6,7 @@
     "ServerPlayerMixin",
     "PlayerMixin",
     "LivingMixin",
+    "TotemInvoker",
     "LootMixin",
     "MiningDropsMixin",
     "SmeltMobMixin",

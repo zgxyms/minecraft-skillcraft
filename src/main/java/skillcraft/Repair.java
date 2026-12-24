@@ -7,8 +7,12 @@ public final class Repair {
     private Repair() {}
 
     public static void tick(ServerPlayer player) {
-        int level = Skillcraft.state(player).active(Skill.REPAIR);
+        var state = Skillcraft.state(player);
+        int level = state.active(Skill.REPAIR);
         if (level == 0 || player.isSpectator()) return;
+
+        if (++state.repairTicks < SkillTiming.ticks(state, 1)) return;
+        state.repairTicks = 0;
 
         boolean changed = restore(player.getMainHandItem(), level);
         changed |= restore(player.getOffhandItem(), level);

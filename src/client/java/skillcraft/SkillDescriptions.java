@@ -13,7 +13,7 @@ final class SkillDescriptions {
                 + AttributeDetails.number(Math.pow(data.damageReductionFactor(), active))
                 + "。技能生效时，低于 1 点的伤害免疫。";
             case DAMAGE -> "在护甲、抗性和吸收结算前，伤害乘以 " + data.damageBase() + " 的生效等级次方。当前：×" + data.damageBase() + "^" + active + "。";
-            case EXPERIENCE_GAIN -> "每在线生效一分钟获得 " + data.experienceGainPoints() + " 点基础经验，享受经验倍率。";
+            case EXPERIENCE_GAIN -> "每在线生效 " + seconds(data.experienceGainInterval()) + " 秒获得 " + data.experienceGainPoints() + " 点基础经验，享受经验倍率。";
             case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";
             case JUMP -> effect("对应等级的跳跃提升，提高跳跃高度。", active);
             case SPEED -> effect("对应等级的速度，提高移动速度。", active);
@@ -26,11 +26,16 @@ final class SkillDescriptions {
                 + (data.revivalResistanceLevel() > 0 && data.revivalResistanceSeconds() > 0
                     ? "并获得 " + data.revivalResistanceSeconds() + " 秒 " + data.revivalResistanceLevel() + " 级抗性提升" : "")
                 + "。当前剩余：" + active + " 次。";
-            case LIFE_BUFFER -> "受击前生命值达到配置阈值时，优先于复活抵挡致命伤害，触发后进入冷却，保留血量向上取整。当前保留最大生命值的 " + Math.min(100, active) + "%。";
+            case LIFE_BUFFER -> "普通致命伤害优先判定生命缓冲。触发时恢复最大生命值的 "
+                + active + "% 并免疫伤害 " + active + " 秒。当前冷却 " + seconds(data.lifeBufferCooldown()) + " 秒。";
+            case COOLDOWN_REDUCTION -> "每级将技能冷却和触发间隔乘以 "
+                + AttributeDetails.number(data.cooldownFactor()) + "。当前经验间隔 " + seconds(data.experienceGainInterval())
+                + " 秒、修复间隔 " + seconds(data.repairInterval()) + " 秒、生命缓冲冷却 "
+                + seconds(data.lifeBufferCooldown()) + " 秒。";
             case FLIGHT -> "在空中按住 Shift 滑翔，松开即结束。可用烟花或主手空手右键助推。当前速度倍率："
                 + (active == 0 ? "未生效" : "×" + active) + "。";
             case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。当前生效：" + active + " 级。";
-            case REPAIR -> "每秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前最多修复：" + Math.min(100, active) + "%。";
+            case REPAIR -> "每 " + seconds(data.repairInterval()) + " 秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前最多修复：" + Math.min(100, active) + "%。";
             case IMMUNITY -> "每级增加一个可选名额，在免疫设置中增选或取消。当前已选 " + selected + " 项。降级撤销最近一次选择。";
             case LIFE_MULTIPLIER -> "将最大生命值乘以 " + data.lifeBase() + " 的生效等级次方。";
             case TELEPORT -> "按快捷键朝准星指向的位置瞬移，无冷却，成功后获得 1 秒缓降。当前最大距离："
@@ -38,6 +43,10 @@ final class SkillDescriptions {
             case SMELT_SILK -> "用快捷键在无效果、自动熔炼和精准采集之间切换。";
             case CREATION -> "用浮世之尘合成或 Shift＋右键复制。以单件物品为基数并保留数据。当前产出：×" + (1L << (active + 1)) + "。";
         };
+    }
+
+    private static String seconds(long ticks) {
+        return AttributeDetails.number(ticks / 20.0);
     }
 
     private static String effect(String description, int active) {

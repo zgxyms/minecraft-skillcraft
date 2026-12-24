@@ -56,14 +56,13 @@ public final class Skillcraft implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            boolean repairTick = server.getTickCount() % 20 == 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.isAlive()) {
                     if (payRefund(player)) sync(player);
                     SkillAttributes.apply(player);
                     updateEffects(player);
                     Immunity.tick(player);
-                    if (repairTick) Repair.tick(player);
+                    Repair.tick(player);
                     tickExperienceGain(player);
                     Creation.restorePreview(player);
                 }
@@ -86,10 +85,11 @@ public final class Skillcraft implements ModInitializer {
 
     public static boolean instantKill(ServerPlayer attacker, net.minecraft.world.entity.Entity target, ServerLevel level) {
         if (target instanceof LivingEntity living) {
-            if (living instanceof ServerPlayer victim && revive(victim)) return true;
+            var source = attacker.damageSources().playerAttack(attacker);
+            if (((skillcraft.mixin.TotemInvoker) living).skillcraft$checkTotemDeathProtection(source)) return true;
             living.setLastHurtByPlayer(attacker, 100);
             living.setHealth(0);
-            living.die(attacker.damageSources().playerAttack(attacker));
+            living.die(source);
         } else {
             target.kill(level);
         }
@@ -219,7 +219,9 @@ public final class Skillcraft implements ModInitializer {
             state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
             config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices,
-            config.experienceGain().points(state.active(Skill.EXPERIENCE_GAIN)), config.damageReductionFactor()));
+            config.experienceGain().points(state.active(Skill.EXPERIENCE_GAIN)), config.damageReductionFactor(), config.timing().factor(),
+            (int) SkillTiming.ticks(state, 60), (int) SkillTiming.ticks(state, 1),
+            SkillTiming.ticks(state, config.bufferCooldownSeconds())));
     }
 
     private static void updateEffects(ServerPlayer player) {
@@ -268,7 +270,7 @@ public final class Skillcraft implements ModInitializer {
         var state = state(player);
         int level = state.active(Skill.EXPERIENCE_GAIN);
         if (level == 0 || player.isSpectator()) return;
-        if (++state.experienceGainTicks < 1200) return;
+        if (++state.experienceGainTicks < SkillTiming.ticks(state, 60)) return;
         state.experienceGainTicks = 0;
         int points = Math.min(config.experienceGain().points(level), Integer.MAX_VALUE - Experience.balance(player));
         if (points > 0) {

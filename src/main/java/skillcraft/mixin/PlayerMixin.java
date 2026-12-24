@@ -31,6 +31,7 @@ abstract class PlayerMixin {
                 && ((source.is(DamageTypeTags.IS_FALL) && Immunity.FALL.protects(player))
                     || (source.is(DamageTypeTags.IS_FIRE) && Immunity.FIRE.protects(player))
                     || (source.is(DamageTypeTags.IS_FREEZING) && Immunity.FREEZING.protects(player))
+                    || skillcraft.LifeBuffer.immune(player)
                     || (DustFlight.invulnerable(player) && !source.is(DamageTypes.GENERIC_KILL)))) {
             result.setReturnValue(false);
         }
