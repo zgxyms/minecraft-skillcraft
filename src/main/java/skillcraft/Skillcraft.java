@@ -219,7 +219,7 @@ public final class Skillcraft implements ModInitializer {
             state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
             config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices,
-            config.experienceGain().points(state.active(Skill.EXPERIENCE_GAIN))));
+            config.experienceGain().points(state.active(Skill.EXPERIENCE_GAIN)), config.damageReductionFactor()));
     }
 
     private static void updateEffects(ServerPlayer player) {
@@ -287,6 +287,13 @@ public final class Skillcraft implements ModInitializer {
 
     public static int combineEnchantment(int skillLevel, int itemLevel) {
         return (int) Math.min(Integer.MAX_VALUE, Math.max((long) skillLevel * itemLevel, (long) skillLevel + itemLevel));
+    }
+
+    public static float reduceDamage(ServerPlayer player, float amount) {
+        int level = state(player).active(Skill.DAMAGE_REDUCTION);
+        if (level == 0 || !(amount > 0)) return amount;
+        float reduced = (float) (amount * Math.pow(config.damageReductionFactor(), level));
+        return reduced < 1 ? 0 : reduced;
     }
 
     public static float applyDamageMultiplier(float damage, double base, int level) {

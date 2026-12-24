@@ -17,6 +17,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import skillcraft.Excavation;
 import skillcraft.Immunity;
+import skillcraft.Skillcraft;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import net.minecraft.world.item.ItemStack;
 
 
@@ -32,6 +34,11 @@ abstract class PlayerMixin {
                     || (DustFlight.invulnerable(player) && !source.is(DamageTypes.GENERIC_KILL)))) {
             result.setReturnValue(false);
         }
+    }
+
+    @ModifyVariable(method = "actuallyHurt", at = @At(value = "STORE", ordinal = 1), index = 3)
+    private float skillcraft$reduceBeforeAbsorption(float amount) {
+        return (Object) this instanceof ServerPlayer player ? Skillcraft.reduceDamage(player, amount) : amount;
     }
 
     @org.spongepowered.asm.mixin.injection.ModifyArg(method = "actuallyHurt", at = @At(value = "INVOKE",

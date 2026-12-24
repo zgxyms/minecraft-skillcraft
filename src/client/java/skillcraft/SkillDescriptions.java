@@ -8,6 +8,10 @@ final class SkillDescriptions {
             case STRENGTH -> "每级固定增加 " + data.strengthPerLevel() + " 点近战攻击伤害。当前加成：+" + (data.strengthPerLevel() * active) + "。";
             case HEALTH -> "每级固定增加 " + data.healthPerLevel() + " 点生命上限。当前加成：+" + (data.healthPerLevel() * active) + "。";
             case PROJECTILE_POWER -> "每级给玩家发射的伤害型发射物增加 " + data.projectilePerLevel() + " 点减免前伤害。当前加成：+" + (data.projectilePerLevel() * active) + "。";
+            case DAMAGE_REDUCTION -> "护甲和抗性结算后，将伤害乘以 "
+                + AttributeDetails.number(data.damageReductionFactor()) + " 的生效等级次方。当前倍率约为 "
+                + AttributeDetails.number(Math.pow(data.damageReductionFactor(), active))
+                + "。技能生效时，低于 1 点的伤害免疫。";
             case DAMAGE -> "在护甲、抗性和吸收结算前，伤害乘以 " + data.damageBase() + " 的生效等级次方。当前：×" + data.damageBase() + "^" + active + "。";
             case EXPERIENCE_GAIN -> "每在线生效一分钟获得 " + data.experienceGainPoints() + " 点基础经验，享受经验倍率。";
             case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";

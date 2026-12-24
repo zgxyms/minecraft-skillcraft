@@ -51,7 +51,7 @@ final class TargetLevelScreen extends Screen {
         if (text.isEmpty() || !text.chars().allMatch(c -> c >= '0' && c <= '9')) return;
         int requested = Integer.parseInt(text);
         int currentLevel = data.levels()[skill.ordinal()];
-        if (data.locked()[skill.ordinal()] || requested > data.maxima()[skill.ordinal()]) return;
+        if (data.locked()[skill.ordinal()] || requested > Math.max(data.maxima()[skill.ordinal()], currentLevel)) return;
         if (requested == currentLevel) {
             onClose();
             return;

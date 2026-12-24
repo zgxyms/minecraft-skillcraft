@@ -20,7 +20,7 @@ public enum Skill {
     REVIVAL(1000, null, "复活"),
     EXCAVATION(6, null, "挖掘"),
     CREATION(30, null, "无中生有"),
-    REPAIR(1000, null, "修复"),
+    REPAIR(100, null, "修复"),
     IMMUNITY(27, null, "免疫"),
     PROJECTILE_POWER(1000, null, "投射强击"),
     FLIGHT(20, null, "飞翔"),
@@ -28,7 +28,8 @@ public enum Skill {
     LIFE_MULTIPLIER(30, null, "生命倍率"),
     TELEPORT(10, null, "瞬移"),
     SMELT_SILK(1, null, "熔炼/精准"),
-    EXPERIENCE_GAIN(1000, null, "经验增加");
+    EXPERIENCE_GAIN(1000, null, "经验增加"),
+    DAMAGE_REDUCTION(100, null, "伤害减免");
 
     public final int max;
     public final Holder<MobEffect> effect;

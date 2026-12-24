@@ -14,10 +14,11 @@ import net.minecraft.network.chat.Component;
 final class SkillScreen extends Screen {
     private static final Identifier ICON = Identifier.fromNamespaceAndPath("skillcraft", "textures/gui/mod_icon.png");
     private static final Skill[] SKILLS = {
-        Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.IMMUNITY,
-        Skill.HEALTH, Skill.LIFE_MULTIPLIER, Skill.RESILIENCE, Skill.LIFE_BUFFER, Skill.REVIVAL,
-        Skill.SPEED, Skill.JUMP, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
-        Skill.EXCAVATION, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING, Skill.CREATION, Skill.TELEPORT, Skill.SMELT_SILK, Skill.EXPERIENCE_GAIN
+        Skill.STRENGTH, Skill.PROJECTILE_POWER, Skill.DAMAGE, Skill.REVIVAL, Skill.INSTANT_KILL,
+        Skill.HEALTH, Skill.LIFE_MULTIPLIER, Skill.LIFE_BUFFER, Skill.RESILIENCE, Skill.CREATION,
+        Skill.DAMAGE_REDUCTION, Skill.IMMUNITY, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
+        Skill.SPEED, Skill.JUMP, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING,
+        Skill.EXCAVATION, Skill.TELEPORT, Skill.SMELT_SILK, Skill.EXPERIENCE_GAIN
     };
     private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
     private Button dust;

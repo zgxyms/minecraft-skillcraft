@@ -14,9 +14,9 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
-                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain) {
+                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
-        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN};
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION};
 
     int maxLevel(Skill skill) {
         return maxLevels.getOrDefault(skill, skill.max);
@@ -49,6 +49,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             boolean redeemMultiplier = settings.flag("dustRedeemExperienceMultiplier",
                 "右键回收浮世之尘和遗世之尘时是否应用经验倍率技能");
             double strength = settings.decimal("strengthPerLevel", 3, 0, 1_000_000, "力量每级增加的攻击力");
+            double reduction = settings.decimal("damageReductionFactor", "0.9", 0, 1, "伤害减免每级的伤害倍率");
             double damage = settings.decimal("damageMultiplierBase", 2, 1, 1_000_000, "伤害倍率的底数");
             double projectile = settings.decimal("projectilePowerPerLevel", 3, 0, 1_000_000, "投射强击每级增加的伤害");
             double health = settings.decimal("healthPerLevel", 10, 0, 1_000_000, "生命健康每级增加的生命值");
@@ -88,7 +89,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             settings.appendComments(path);
             return new SkillConfig(upgrade, drops, cooldown, threshold, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeBase, experienceGain);
+                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
@@ -124,13 +125,17 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
         }
 
         double decimal(String key, int fallback, int min, int max, String description) {
-            entries.put(key, new Entry(Integer.toString(fallback), description + "，范围 " + min + "～" + max));
+            return decimal(key, Integer.toString(fallback), min, max, description);
+        }
+
+        double decimal(String key, String fallback, int min, int max, String description) {
+            entries.put(key, new Entry(fallback, description + "，范围 " + min + "～" + max));
             try {
-                double value = Double.parseDouble(value(key, Integer.toString(fallback)).trim());
+                double value = Double.parseDouble(value(key, fallback).trim());
                 if (value >= min && value <= max) return value;
             } catch (NumberFormatException ignored) {}
             Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
-            return fallback;
+            return Double.parseDouble(fallback);
         }
 
         java.math.BigDecimal amount(String key, int fallback, int min, String description) {

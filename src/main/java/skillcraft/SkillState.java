@@ -63,7 +63,8 @@ public final class SkillState {
     }
 
     public int active(Skill skill) {
-        return enabled(skill) ? level(skill) : 0;
+        if (!enabled(skill)) return 0;
+        return skill == Skill.REPAIR ? Math.min(level(skill), skill.max) : level(skill);
     }
 
     boolean locked(Skill skill) {
@@ -147,7 +148,7 @@ public final class SkillState {
     }
 
     int changeTo(Skill skill, int target, int balance, java.util.function.IntToLongFunction price, boolean free) {
-        if (locked(skill) || target < 0 || target > maxLevel(skill)) return 0;
+        if (locked(skill) || target < 0 || target > Math.max(level(skill), maxLevel(skill))) return 0;
         List<Integer> costs = ledger(skill);
         int current = costs.size();
         if (target > current) {
@@ -243,7 +244,9 @@ public final class SkillState {
             int[] costs = data.getIntArray(savedId).orElseGet(() -> new int[0]);
             int restriction = data.getIntOr(savedId + "_restriction", 0);
             if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
-            for (int i = 0; i < Math.min(costs.length, maxLevel(skill)); i++) {
+            // Keep the repair levels already purchased before the 100-level cap.
+            int storedMax = skill == Skill.REPAIR ? 1000 : maxLevel(skill);
+            for (int i = 0; i < Math.min(costs.length, storedMax); i++) {
                 ledger(skill).add(Math.max(0, costs[i]));
             }
             if (!data.getBooleanOr(savedId + "_enabled", skill != Skill.INSTANT_KILL && skill != Skill.EXPERIENCE && skill != Skill.CREATION)) disabled.add(skill);
