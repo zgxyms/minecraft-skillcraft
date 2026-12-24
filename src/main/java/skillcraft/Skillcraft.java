@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -29,6 +30,7 @@ public final class Skillcraft implements ModInitializer {
     @Override
     public void onInitialize() {
         config = SkillConfig.load();
+        Attributes.ATTACK_DAMAGE.value().setSyncable(true);
         Creation.register();
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Action.TYPE, SkillPackets.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.Snapshot.TYPE, SkillPackets.Snapshot.CODEC);
@@ -167,6 +169,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

@@ -17,7 +17,7 @@ final class SkillScreen extends Screen {
         Skill.SPEED, Skill.JUMP, Skill.DOLPHIN, Skill.EXCAVATION, Skill.HASTE, Skill.REPAIR,
         Skill.EXPERIENCE, Skill.CREATION
     };
-    private final EnumMap<Skill, Button> cards = new EnumMap<>(Skill.class);
+    private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
     private InputWithModifiers input;
     private int page;
     private int ticks;
@@ -35,8 +35,8 @@ final class SkillScreen extends Screen {
         dust.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个浮世之尘")));
         addRenderableWidget(Button.builder(Component.literal("免疫设置"), clicked -> openImmunity())
             .bounds(width - 61, 6, 55, 20).build());
-        int columns = Math.clamp((width - 8) / 43, 1, 6);
-        int rows = Math.max(1, (height - 74) / 23);
+        int columns = 5;
+        int rows = Math.max(1, (height - 74) / 31);
         int pageSize = columns * rows;
         int pages = (SKILLS.length + pageSize - 1) / pageSize;
         page = Math.min(page, pages - 1);
@@ -44,9 +44,8 @@ final class SkillScreen extends Screen {
         int left = (width - columns * (buttonWidth + 4) + 4) / 2;
         for (int i = 0; i < pageSize && page * pageSize + i < SKILLS.length; i++) {
             Skill skill = SKILLS[page * pageSize + i];
-            Button button = Button.builder(Component.literal(skill.title), clicked -> use(skill))
-                .bounds(left + (i % columns) * (buttonWidth + 4), 39 + (i / columns) * 23, buttonWidth, 20)
-                .build();
+            SkillCard button = new SkillCard(skill, left + (i % columns) * (buttonWidth + 4),
+                39 + (i / columns) * 31, buttonWidth);
             cards.put(skill, addRenderableWidget(button));
         }
         if (pages > 1) {
@@ -88,12 +87,11 @@ final class SkillScreen extends Screen {
         for (var entry : cards.entrySet()) {
             Skill skill = entry.getKey();
             int id = skill.ordinal();
-            Button button = entry.getValue();
+            SkillCard button = entry.getValue();
             button.active = data != null;
             if (data == null) continue;
-            button.setMessage(Component.literal(width >= 490 ? skill.title + " " + data.levels()[id] + "/" + skill.max : skill.title)
-                .withColor(data.enabled()[id] ? 0xFFFFFF : 0x999999));
             int level = data.levels()[id];
+            button.setLevel(level, data.enabled()[id]);
             String status = data.enabled()[id] ? "已启用" : "已停用";
             String cost = level == skill.max ? "已满级" : "升一级需要 " + ((level + 1) * data.multiplier()) + " 点经验";
             button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(data.levels()[id] + "/" + skill.max + " · " + status + " · " + cost)));
@@ -145,7 +143,42 @@ final class SkillScreen extends Screen {
     public boolean isPauseScreen() {
         return false;
     }
+    private final class SkillCard extends Button {
+        private final Skill skill;
+        private String levelText;
+        private boolean enabled;
+
+        SkillCard(Skill skill, int x, int y, int width) {
+            super(x, y, width, 27, Component.literal(skill.title), pressed -> use(skill), DEFAULT_NARRATION);
+            this.skill = skill;
+            levelText = "… / " + skill.max;
+        }
+
+        void setLevel(int level, boolean enabled) {
+            this.enabled = enabled;
+            levelText = level + " / " + skill.max;
+            setMessage(Component.literal(skill.title + " " + levelText));
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            extractDefaultSprite(graphics);
+            int center = getX() + getWidth() / 2;
+            drawLine(graphics, skill.title, center, getY() + 5, enabled ? 0xFFFFFFFF : 0xFFAAAAAA);
+            drawLine(graphics, levelText, center, getY() + 15, enabled ? 0xFFB9D6FF : 0xFFAAAAAA);
+        }
+
+        private void drawLine(GuiGraphicsExtractor graphics, String text, int center, int y, int color) {
+            float scale = Math.min(1f, (getWidth() - 6f) / font.width(text));
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(center, y);
+            graphics.pose().scale(scale, scale);
+            graphics.centeredText(font, text, 0, 0, color);
+            graphics.pose().popMatrix();
+        }
+    }
 }
+
 
 
 

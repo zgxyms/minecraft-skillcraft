@@ -33,6 +33,12 @@ final class AttributeDetails {
         }
         row(rows, "基础值", number(base));
         row(rows, "固定加成", signed(addition));
+        for (var modifier : modifiers) {
+            if (modifier.id().getNamespace().equals("minecraft") && modifier.id().getPath().equals("effect.strength")) {
+                row(rows, "其中力量效果", signed(modifier.amount()));
+                break;
+            }
+        }
         row(rows, "基础倍率", signed(baseMultiplier * 100) + "%");
         row(rows, "总倍率", "×" + number(totalMultiplier));
         row(rows, "计算值", number((base + addition) * (1 + baseMultiplier) * totalMultiplier));
@@ -73,4 +79,5 @@ final class AttributeDetails {
         return (value >= 0 ? "+" : "") + number(value);
     }
 }
+
 
