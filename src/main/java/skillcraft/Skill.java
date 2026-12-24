@@ -16,7 +16,7 @@ public enum Skill {
     NIGHT_VISION(1, MobEffects.NIGHT_VISION, "夜视"),
     MINING(1, null, "挖掘正常化"),
     LOOTING(256, null, "抢夺"),
-    HASTE(1, MobEffects.HASTE, "匆忙"),
+    HASTE(10, MobEffects.HASTE, "匆忙"),
     FALL(1, null, "掉落免疫"),
     INSTANT_KILL(1000, null, "秒杀"),
     EXPERIENCE(20, null, "经验倍率"),
@@ -24,7 +24,9 @@ public enum Skill {
     FIRE(256, MobEffects.FIRE_RESISTANCE, "抗火"),
     FORTUNE(256, null, "时运"),
     DAMAGE(30, null, "伤害倍率"),
-    REVIVAL(1000, null, "复活");
+    REVIVAL(1000, null, "复活"),
+    EXCAVATION(6, null, "挖掘"),
+    CREATION(30, null, "无中生有");
 
     public final int max;
     public final Holder<MobEffect> effect;
@@ -40,3 +42,4 @@ public enum Skill {
         return name().toLowerCase(Locale.ROOT);
     }
 }
+

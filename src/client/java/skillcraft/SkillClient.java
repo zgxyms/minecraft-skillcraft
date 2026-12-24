@@ -19,11 +19,14 @@ public final class SkillClient implements ClientModInitializer {
             InputConstants.KEY_Y, KeyMapping.Category.register(Identifier.fromNamespaceAndPath("skillcraft", "skills"))));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.Snapshot.TYPE, (packet, context) -> {
             snapshot = packet;
+            int excavation = Skill.EXCAVATION.ordinal();
+            Skillcraft.clientExcavation = packet.enabled()[excavation] ? packet.levels()[excavation] : 0;
             int mining = Skill.MINING.ordinal();
             Skillcraft.clientNormalMining = packet.enabled()[mining] && packet.levels()[mining] > 0;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             snapshot = null;
+            Skillcraft.clientExcavation = 0;
             Skillcraft.clientNormalMining = false;
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -43,4 +46,5 @@ public final class SkillClient implements ClientModInitializer {
         }
     }
 }
+
 

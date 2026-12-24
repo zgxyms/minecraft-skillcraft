@@ -13,7 +13,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import skillcraft.Excavation;
 import skillcraft.Skill;
+import net.minecraft.world.item.ItemStack;
 import skillcraft.Skillcraft;
 
 @Mixin(Player.class)
@@ -32,6 +34,21 @@ abstract class PlayerMixin {
     }
 
     @Redirect(method = "getDestroySpeed", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/item/ItemStack;getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F"))
+    private float skillcraft$virtualSpeed(ItemStack held, BlockState block) {
+        ItemStack tool = Excavation.virtualTool((Player) (Object) this, block);
+        if (block.is(net.minecraft.world.level.block.Blocks.BEDROCK) && !tool.isEmpty()) return 9f;
+        return Math.max(held.getDestroySpeed(block), tool.getDestroySpeed(block));
+    }
+
+    @Inject(method = "hasCorrectToolForDrops", at = @At("RETURN"), cancellable = true)
+    private void skillcraft$virtualHarvest(BlockState block, CallbackInfoReturnable<Boolean> result) {
+        if (!result.getReturnValueZ() && Excavation.virtualTool((Player) (Object) this, block).isCorrectToolForDrops(block)) {
+            result.setReturnValue(true);
+        }
+    }
+
+    @Redirect(method = "getDestroySpeed", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/player/Player;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"))
     private boolean skillcraft$water(Player player, net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> tag) {
         return !Skillcraft.normalMining(player) && player.isEyeInFluid(tag);
@@ -43,3 +60,6 @@ abstract class PlayerMixin {
         return Skillcraft.normalMining(player) || player.onGround();
     }
 }
+
+
+

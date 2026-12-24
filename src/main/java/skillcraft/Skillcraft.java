@@ -25,6 +25,7 @@ public final class Skillcraft implements ModInitializer {
     @Override
     public void onInitialize() {
         multiplier = SkillConfig.load();
+        Creation.register();
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Action.TYPE, SkillPackets.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.Snapshot.TYPE, SkillPackets.Snapshot.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Action.TYPE,
@@ -33,7 +34,10 @@ public final class Skillcraft implements ModInitializer {
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.isAlive()) updateEffects(player);
+                if (player.isAlive()) {
+                    updateEffects(player);
+                    Creation.restorePreview(player);
+                }
             }
         });
 
@@ -60,6 +64,7 @@ public final class Skillcraft implements ModInitializer {
     }
 
     public static boolean clientNormalMining;
+    public static int clientExcavation;
 
     public static boolean normalMining(net.minecraft.world.entity.player.Player player) {
         if (player instanceof ServerPlayer serverPlayer) return state(serverPlayer).active(Skill.MINING) > 0;
@@ -72,6 +77,11 @@ public final class Skillcraft implements ModInitializer {
 
     private static void handle(ServerPlayer player, SkillPackets.Action action) {
         if (action.operation() == 5) {
+            sync(player);
+            return;
+        }
+        if (action.operation() == 6 && player.isAlive()) {
+            Creation.purchase(player);
             sync(player);
             return;
         }
@@ -135,5 +145,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
+
 
 

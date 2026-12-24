@@ -1,0 +1,55 @@
+package skillcraft;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+
+public final class Excavation {
+    private static final Item[] PICKS = {
+        Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE
+    };
+    private static final Item[] AXES = {
+        Items.WOODEN_AXE, Items.STONE_AXE, Items.IRON_AXE, Items.DIAMOND_AXE, Items.NETHERITE_AXE
+    };
+    private static final Item[] HOES = {
+        Items.WOODEN_HOE, Items.STONE_HOE, Items.IRON_HOE, Items.DIAMOND_HOE, Items.NETHERITE_HOE
+    };
+    private static final Item[] SHOVELS = {
+        Items.WOODEN_SHOVEL, Items.STONE_SHOVEL, Items.IRON_SHOVEL, Items.DIAMOND_SHOVEL, Items.NETHERITE_SHOVEL
+    };
+
+    private Excavation() {}
+
+    public static int level(Player player) {
+        if (player instanceof ServerPlayer server) return Skillcraft.state(server).active(Skill.EXCAVATION);
+        return Skillcraft.clientExcavation;
+    }
+
+    public static ItemStack virtualTool(Player player, BlockState block) {
+        int level = level(player);
+        if (level == 0) return ItemStack.EMPTY;
+        Item[] tools;
+        if (block.is(net.minecraft.world.level.block.Blocks.BEDROCK) && level == 6) return new ItemStack(Items.NETHERITE_PICKAXE);
+        if (block.is(BlockTags.MINEABLE_WITH_PICKAXE)) tools = PICKS;
+        else if (block.is(BlockTags.MINEABLE_WITH_AXE)) tools = AXES;
+        else if (block.is(BlockTags.MINEABLE_WITH_HOE)) tools = HOES;
+        else if (block.is(BlockTags.MINEABLE_WITH_SHOVEL)) tools = SHOVELS;
+        else return ItemStack.EMPTY;
+        return new ItemStack(tools[Math.min(level, 5) - 1]);
+    }
+
+    public static ItemStack lootTool(Player player, BlockState block, ItemStack held) {
+        if (held.isCorrectToolForDrops(block)) return held;
+        ItemStack tool = virtualTool(player, block);
+        if (tool.isEmpty()) return held;
+        var enchantments = held.get(DataComponents.ENCHANTMENTS);
+        if (enchantments != null) tool.set(DataComponents.ENCHANTMENTS, enchantments);
+        return tool;
+    }
+}
+

@@ -24,6 +24,9 @@ final class SkillScreen extends Screen {
     @Override
     protected void init() {
         cards.clear();
+        var dust = addRenderableWidget(Button.builder(Component.literal("尘"), clicked -> SkillClient.send(0, 6))
+            .bounds(6, 6, 24, 20).build());
+        dust.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个浮世之尘")));
         int columns = Math.clamp((width - 12) / 104, 1, 4);
         int rows = Math.max(1, (height - 74) / 23);
         int pageSize = columns * rows;
@@ -126,3 +129,4 @@ final class SkillScreen extends Screen {
         return false;
     }
 }
+
