@@ -14,8 +14,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
-                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase,
-                   double hookRange, double hookSpeed) {
+                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
         Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.GRAPPLE};
 
@@ -56,8 +55,6 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                 "复活后抗性提升的时长（秒，0 为关闭）");
             int healPrice = settings.integer("healExperienceCost", 10, Integer.MAX_VALUE, "人物属性卡回血经验费用");
             double lifeBase = settings.decimal("lifeMultiplierBase", 2, 1, 1_000_000, "生命倍率底数");
-            double hookRange = settings.decimal("grappleBaseRange", 32, 1, 1024, "飞檐走壁一级射程（米）");
-            double hookSpeed = settings.decimal("grappleBaseSpeed", 8, 1, 1024, "飞檐走壁一级牵引速度（米每秒）");
             var maxLevels = new EnumMap<Skill, Integer>(Skill.class);
             for (Skill skill : CONFIGURABLE_MAX) {
                 maxLevels.put(skill, settings.integer("skill." + skill.id() + ".maxLevel", skill.max, 100_000,
@@ -82,7 +79,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             settings.appendComments(path);
             return new SkillConfig(upgrade, drops, cooldown, threshold, price, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeBase, hookRange, hookSpeed);
+                Map.copyOf(prices), healPrice, lifeBase);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }

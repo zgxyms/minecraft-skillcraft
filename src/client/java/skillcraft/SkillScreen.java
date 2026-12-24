@@ -10,13 +10,12 @@ import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 
 final class SkillScreen extends Screen {
     private static final Identifier ICON = Identifier.fromNamespaceAndPath("skillcraft", "textures/gui/mod_icon.png");
     private static final Skill[] SKILLS = {
         Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.IMMUNITY,
-        Skill.HEALTH, Skill.LIFE_MULTIPLIER, Skill.RESISTANCE, Skill.LIFE_BUFFER, Skill.REVIVAL,
+        Skill.HEALTH, Skill.LIFE_MULTIPLIER, Skill.RESILIENCE, Skill.LIFE_BUFFER, Skill.REVIVAL,
         Skill.SPEED, Skill.JUMP, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
         Skill.EXCAVATION, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING, Skill.CREATION, Skill.GRAPPLE, Skill.SMELT_SILK
     };
@@ -42,7 +41,7 @@ final class SkillScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("免疫设置"), clicked -> openImmunity())
             .bounds(width - 61, 6, 55, 20).build());
         addRenderableWidget(Button.builder(Component.literal("键位设置"), clicked ->
-            minecraft.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
+            minecraft.gui.setScreen(new SkillBindingsScreen(this, SkillClient.bindings)))
             .bounds(width - 120, 6, 55, 20).build());
         int columns = 5;
         int rows = Math.max(1, (height - 86) / 31);
@@ -155,10 +154,6 @@ final class SkillScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent key) {
-        if (key.input() == KeyMappingHelper.getBoundKeyOf(SkillClient.menu).getValue()) {
-            onClose();
-            return true;
-        }
         input = key;
         try {
             return super.keyPressed(key);

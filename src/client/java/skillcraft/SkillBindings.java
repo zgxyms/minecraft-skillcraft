@@ -1,0 +1,149 @@
+package skillcraft;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import org.lwjgl.glfw.GLFW;
+
+final class SkillBindings {
+    static final String[] IDS = {"menu", "hook_fire", "hook_cancel", "mining_mode"};
+    static final String[] LABELS = {"打开技能界面", "发射钩爪", "收回钩爪", "切换熔炼/精准"};
+    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_H, GLFW.GLFW_KEY_J};
+    private final List<Set<Integer>> chords = new java.util.ArrayList<>();
+    private final boolean[] wasDown = new boolean[IDS.length];
+    private final int[] pending = new int[IDS.length];
+    private final Path file;
+
+    SkillBindings(Path gameDirectory) {
+        file = gameDirectory.resolve("config/skillcraft-keybinds.properties");
+        var saved = new Properties();
+        try {
+            if (Files.exists(file)) {
+                try (var reader = Files.newBufferedReader(file)) {
+                    saved.load(reader);
+                }
+            }
+        } catch (IOException | IllegalArgumentException failure) {
+            SkillClient.LOGGER.warn("Could not read {}", file, failure);
+        }
+        var oldKeys = new Properties();
+        Path options = gameDirectory.resolve("options.txt");
+        if (!Files.exists(file) && Files.isRegularFile(options)) {
+            try (var lines = Files.lines(options)) {
+                lines.filter(line -> line.startsWith("key_key.skillcraft.")).forEach(line -> {
+                    int colon = line.indexOf(':');
+                    if (colon > 0) oldKeys.setProperty(line.substring("key_key.skillcraft.".length(), colon), line.substring(colon + 1));
+                });
+            } catch (IOException | java.io.UncheckedIOException failure) {
+                SkillClient.LOGGER.warn("Could not read previous Skillcraft key bindings", failure);
+            }
+        }
+        for (int i = 0; i < IDS.length; i++) {
+            int fallback = DEFAULTS[i];
+            String previous = oldKeys.getProperty(IDS[i]);
+            if (previous != null) {
+                try {
+                    var key = InputConstants.getKey(previous);
+                    if (key.getType() == InputConstants.Type.KEYSYM && key.getValue() >= GLFW.GLFW_KEY_SPACE) {
+                        fallback = key.getValue();
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+            chords.add(read(saved.getProperty(IDS[i]), fallback));
+        }
+    }
+
+    private static Set<Integer> read(String text, int fallback) {
+        if (text != null) {
+            try {
+                var keys = new java.util.LinkedHashSet<Integer>();
+                for (String token : text.split(",")) {
+                    int code = Integer.parseInt(token.trim());
+                    if (code < GLFW.GLFW_KEY_SPACE || code > GLFW.GLFW_KEY_LAST) return Set.of(fallback);
+                    keys.add(code);
+                }
+                if (!keys.isEmpty()) return java.util.Collections.unmodifiableSet(keys);
+            } catch (NumberFormatException ignored) {}
+        }
+        return Set.of(fallback);
+    }
+
+    String label(int index) {
+        return chords.get(index).stream()
+            .map(code -> InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString())
+            .collect(java.util.stream.Collectors.joining(" + "));
+    }
+
+    boolean conflict(int index, Set<Integer> keys) {
+        for (int i = 0; i < IDS.length; i++) {
+            if (i != index && chords.get(i).equals(keys)) return true;
+        }
+        return false;
+    }
+
+    void bind(int index, Set<Integer> keys) throws IOException {
+        var values = new Properties();
+        for (int i = 0; i < IDS.length; i++) {
+            var chord = i == index ? keys : chords.get(i);
+            values.setProperty(IDS[i], chord.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+        }
+        Files.createDirectories(file.getParent());
+        Path temporary = Files.createTempFile(file.getParent(), "skillcraft-keys", ".tmp");
+        try {
+            try (var writer = Files.newBufferedWriter(temporary)) {
+                values.store(writer, "Skillcraft key bindings");
+            }
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+        chords.set(index, java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(keys)));
+    }
+
+    void tick(Minecraft client) {
+        boolean[] down = new boolean[IDS.length];
+        long window = client.getWindow().handle();
+        for (int i = 0; i < IDS.length; i++) {
+            down[i] = client.isWindowActive() && chords.get(i).stream().allMatch(
+                key -> GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS);
+        }
+        Screen screen = client.gui.screen();
+        int active = client.player == null || !client.isWindowActive() ? 0
+            : screen == null ? IDS.length : screen instanceof SkillScreen ? 1 : 0;
+        int actions = evaluate(down, active);
+        for (int i = 0; i < IDS.length; i++) {
+            if ((actions & (1 << i)) != 0) SkillClient.runBinding(client, i);
+        }
+    }
+
+    int evaluate(boolean[] down, int active) {
+        int actions = 0;
+        Arrays.fill(pending, active, pending.length, 0);
+        for (int i = 0; i < active; i++) {
+            boolean hasLongerBinding = false;
+            boolean longerDown = false;
+            for (int j = 0; j < active; j++) {
+                if (chords.get(j).size() > chords.get(i).size() && chords.get(j).containsAll(chords.get(i))) {
+                    hasLongerBinding = true;
+                    longerDown |= down[j];
+                }
+            }
+            if (longerDown) {
+                pending[i] = 0;
+                continue;
+            }
+            if (down[i] && !wasDown[i]) pending[i] = hasLongerBinding ? 3 : 1;
+            if (pending[i] > 0 && --pending[i] == 0) actions |= 1 << i;
+        }
+        System.arraycopy(down, 0, wasDown, 0, down.length);
+        return actions;
+    }
+}

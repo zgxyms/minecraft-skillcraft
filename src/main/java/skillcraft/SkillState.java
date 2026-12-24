@@ -236,10 +236,6 @@ public final class SkillState {
         disabled.clear();
         for (Skill skill : Skill.values()) {
             int[] costs = data.getIntArray(skill.id()).orElseGet(() -> new int[0]);
-            if (skill == Skill.RESISTANCE) {
-                int[] regeneration = data.getIntArray("regeneration").orElseGet(() -> new int[0]);
-                if (regeneration.length > costs.length) costs = regeneration;
-            }
             int restriction = data.getIntOr(skill.id() + "_restriction", 0);
             if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
             for (int i = 0; i < Math.min(costs.length, maxLevel(skill)); i++) {

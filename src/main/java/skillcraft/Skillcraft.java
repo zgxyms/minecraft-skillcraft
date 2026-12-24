@@ -219,14 +219,14 @@ public final class Skillcraft implements ModInitializer {
             state.immunityMask(), state.immunityLocks, FreeUpgrades.eligible(player), free,
             state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
-            config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), config.hookRange(), config.hookSpeed(), nextPrices));
+            config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices));
     }
 
     private static void updateEffects(ServerPlayer player) {
         for (Skill skill : SKILLS) {
             if (skill.effect != null) refreshEffect(player, skill, skill.effect);
         }
-        refreshEffect(player, Skill.RESISTANCE, MobEffects.REGENERATION);
+        refreshEffect(player, Skill.RESILIENCE, MobEffects.REGENERATION);
     }
 
     private static void refreshEffect(ServerPlayer player, Skill skill,

@@ -13,7 +13,7 @@ public final class SkillPackets {
         public static final int HOOK_FIRE = 11;
         public static final int HOOK_CANCEL = 12;
         public static final int MINING_MODE = 13;
-        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v8"));
+        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v9"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
             (buffer, action) -> {
                 buffer.writeVarInt(action.skill);
@@ -28,7 +28,7 @@ public final class SkillPackets {
     }
 
     public record Target(int skill, int level) implements CustomPacketPayload {
-        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v8"));
+        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v9"));
         public static final StreamCodec<FriendlyByteBuf, Target> CODEC = StreamCodec.of(
             (buffer, target) -> {
                 buffer.writeVarInt(target.skill);
@@ -90,8 +90,8 @@ public final class SkillPackets {
                            boolean freeEligible, boolean freeActive, int dustLocks, int dustPrice,
                            double strengthPerLevel, double damageBase, double projectilePerLevel, double healthPerLevel,
                            int revivalResistanceLevel, int revivalResistanceSeconds, int healPrice,
-                           double lifeBase, double hookRange, double hookSpeed, long[] nextPrices) implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v8"));
+                           double lifeBase, long[] nextPrices) implements CustomPacketPayload {
+        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v9"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
             (buffer, snapshot) -> {
                 buffer.writeVarInt(snapshot.experience);
@@ -110,8 +110,6 @@ public final class SkillPackets {
                 buffer.writeVarInt(snapshot.revivalResistanceSeconds);
                 buffer.writeVarInt(snapshot.healPrice);
                 buffer.writeDouble(snapshot.lifeBase);
-                buffer.writeDouble(snapshot.hookRange);
-                buffer.writeDouble(snapshot.hookSpeed);
                 for (Skill skill : Skill.values()) {
                     int index = skill.ordinal();
                     buffer.writeVarInt(snapshot.levels[index]);
@@ -139,8 +137,6 @@ public final class SkillPackets {
                 int reviveSeconds = buffer.readVarInt();
                 int healPrice = buffer.readVarInt();
                 double lifeBase = buffer.readDouble();
-                double hookRange = buffer.readDouble();
-                double hookSpeed = buffer.readDouble();
                 int[] levels = new int[Skill.values().length];
                 boolean[] enabled = new boolean[levels.length];
                 int[] maxima = new int[levels.length];
@@ -158,7 +154,7 @@ public final class SkillPackets {
                 }
                 return new Snapshot(experience, multiplier, levels, enabled, maxima, multipliers, locked,
                     immunities, immunityLocks, freeEligible, freeActive, dustLocks, dustPrice,
-                    strength, damage, projectile, health, reviveLevel, reviveSeconds, healPrice, lifeBase, hookRange, hookSpeed, nextPrices);
+                    strength, damage, projectile, health, reviveLevel, reviveSeconds, healPrice, lifeBase, nextPrices);
             });
 
         @Override

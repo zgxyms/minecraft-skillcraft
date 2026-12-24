@@ -14,7 +14,7 @@ public enum Skill {
     HASTE(10, MobEffects.HASTE, "匆忙"),
     INSTANT_KILL(100, null, "秒杀"),
     EXPERIENCE(30, null, "经验倍率"),
-    RESISTANCE(5, MobEffects.RESISTANCE, "生命恢复与抗性提升"),
+    RESILIENCE(5, MobEffects.RESISTANCE, "坚韧"),
     FORTUNE(100, null, "时运"),
     DAMAGE(30, null, "伤害倍率"),
     REVIVAL(100, null, "复活"),
