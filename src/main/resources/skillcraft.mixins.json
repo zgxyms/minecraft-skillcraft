@@ -18,7 +18,8 @@
     "AttributeLimitMixin",
     "FluidTravelMixin",
     "SkillFlightMixin",
-    "SkillFlightMovementMixin"
+    "SkillFlightMovementMixin",
+    "CobwebImmunityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

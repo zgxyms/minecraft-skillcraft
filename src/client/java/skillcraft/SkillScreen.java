@@ -98,7 +98,9 @@ final class SkillScreen extends Screen {
             button.setLevel(level, data.enabled()[id]);
             String status = data.enabled()[id] ? "已启用" : "已停用";
             String cost = level == skill.max ? "已满级" : "升一级需要 " + ((level + 1) * data.multiplier()) + " 点经验";
-            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(data.levels()[id] + "/" + skill.max + " · " + status + " · " + cost)));
+            String description = SkillDescriptions.skill(skill, data.enabled()[id] ? level : 0, Integer.bitCount(data.immunities()));
+            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
+                level + "/" + skill.max + " · " + status + " · " + cost + "\n" + description)));
         }
     }
 
@@ -202,6 +204,7 @@ final class SkillScreen extends Screen {
         }
     }
 }
+
 
 
 

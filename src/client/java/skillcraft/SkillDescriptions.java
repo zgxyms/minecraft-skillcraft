@@ -1,0 +1,64 @@
+package skillcraft;
+
+final class SkillDescriptions {
+    private SkillDescriptions() {}
+
+    static String skill(Skill skill, int active, int selected) {
+        return switch (skill) {
+            case STRENGTH -> "每级固定增加 1 点近战攻击伤害。当前加成：+" + active + "。";
+            case HEALTH -> "每级固定增加 5 点生命上限。当前加成：+" + (5 * active) + "。";
+            case PROJECTILE_POWER -> "每级给玩家发射的伤害型发射物增加 3 点减免前伤害。当前加成：+" + (3 * active) + "。";
+            case DAMAGE -> "护甲、抗性和吸收结算后，扣血伤害乘以 10 的生效等级次方。当前：×10^" + active + "。";
+            case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";
+            case JUMP -> effect("对应等级的跳跃提升，提高跳跃高度。", active);
+            case SPEED -> effect("对应等级的速度，提高移动速度。", active);
+            case REGENERATION -> effect("对应等级的生命恢复，持续回复生命值。", active);
+            case HASTE -> effect("对应等级的匆忙，提高挖掘和攻击速度。", active);
+            case RESISTANCE -> effect("对应等级的抗性提升，减免适用伤害。", active);
+            case FIRE -> effect("给予抗火，免受火焰和岩浆等适用伤害，1 级即生效。", active);
+            case LOOTING -> "击杀时计入抢夺等级，空手也生效。与物品抢夺取较高值。当前技能加成：" + active + " 级。";
+            case FORTUNE -> "挖掘时计入时运等级，空手也可参与结算。方块需满足原版掉落条件。当前技能加成：" + active + " 级。";
+            case INSTANT_KILL -> "主手攻击时尝试秒杀目标，包括创造模式玩家。成功触发消耗 1 级；目标可用生命缓冲或复活保命。当前剩余：" + active + " 次。";
+            case REVIVAL -> "致命伤害时消耗 1 级，恢复满血并获得 3 分钟抗性提升 I。当前剩余：" + active + " 次。";
+            case LIFE_BUFFER -> "受击前生命值达到配置阈值时，优先于复活抵挡致命伤害，触发后进入冷却。当前保留最大生命值的 " + active + "%。";
+            case FLIGHT -> "在空中按住 Shift 滑翔，松开即结束。可用烟花助推。当前速度倍率："
+                + (active == 0 ? "未生效" : "×" + active) + "。";
+            case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。当前生效：" + active + " 级。";
+            case REPAIR -> "每秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前：" + active + "%。";
+            case IMMUNITY -> "每级增加一个可选名额，在免疫设置中增选或取消。当前已选 " + selected + " 项。降级撤销最近一次选择。";
+            case CREATION -> "用浮世之尘合成或 Shift＋右键复制。以单件物品为基数并保留数据。当前产出：×" + (1L << (active + 1)) + "。";
+        };
+    }
+
+    private static String effect(String description, int active) {
+        return description + "当前效果等级：" + (active == 0 ? "未生效" : active) + "。";
+    }
+
+    static String immunity(Immunity option) {
+        return switch (option) {
+            case SLOWNESS -> "免疫缓慢状态，避免移动速度降低。";
+            case MINING_FATIGUE -> "免疫挖掘疲劳，避免挖掘与攻击速度降低。";
+            case INSTANT_DAMAGE -> "挡住瞬间伤害状态造成的扣血。";
+            case NAUSEA -> "免疫反胃状态，避免画面扭曲。";
+            case BLINDNESS -> "免疫失明状态，避免视野缩短及其移动限制。";
+            case HUNGER -> "免疫饥饿状态，避免该状态额外消耗饱食度。";
+            case WEAKNESS -> "免疫虚弱状态，避免攻击伤害降低。";
+            case POISON -> "免疫中毒状态，避免中毒持续扣血。";
+            case WITHER -> "免疫凋零状态，避免凋零持续扣血。";
+            case LEVITATION -> "免疫飘浮状态，避免被效果强制升空。";
+            case UNLUCK -> "免疫霉运状态，避免幸运属性降低。";
+            case DARKNESS -> "免疫黑暗状态，避免周期性视野变暗。";
+            case WIND_CHARGED -> "免疫蓄风状态，死亡时不会因该状态产生风爆。";
+            case WEAVING -> "免疫盘丝状态。在蛛网中可正常横移和跳跃；自然下落仍减速，按住 Shift 可正常下落。";
+            case OOZING -> "免疫渗浆状态，死亡时不会因该状态生成史莱姆。";
+            case INFESTED -> "免疫虫蚀状态，受伤时不会因该状态生成蠹虫。";
+            case WATER_MINING -> "取消水下挖掘的额外减速。";
+            case AIR_MINING -> "取消悬空时的挖掘减速。";
+            case FALL -> "免除掉落伤害。";
+            case BREATHING -> "氧气槽始终保持满值。";
+            case NIGHT_VISION -> "持续获得夜视。";
+            case LAVA_VISION -> "浸入岩浆时拉远岩浆雾距，更容易看清周围方块和实体。";
+            case FLUID_FREEDOM -> "主动横移时减轻流体阻力，保留上浮和下沉控制。";
+        };
+    }
+}

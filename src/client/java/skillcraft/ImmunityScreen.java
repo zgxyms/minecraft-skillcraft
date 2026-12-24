@@ -32,6 +32,7 @@ final class ImmunityScreen extends Screen {
             Immunity option = Immunity.OPTIONS[page * capacity + i];
             Button button = Button.builder(Component.literal(option.title), clicked -> choose(option))
                 .bounds(left + i % columns * step, 35 + i / columns * 22, step - 4, 20).build();
+            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(SkillDescriptions.immunity(option))));
             buttons.put(option, addRenderableWidget(button));
         }
         addRenderableWidget(Button.builder(Component.literal("返回"), clicked -> onClose())
@@ -101,4 +102,5 @@ final class ImmunityScreen extends Screen {
         return false;
     }
 }
+
 
