@@ -13,24 +13,27 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import net.minecraft.world.level.gamerules.GameRules;
 import skillcraft.MiningMode;
 
 @Mixin(Block.class)
 abstract class MiningDropsMixin {
-    @Inject(method = "getDrops(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemInstance;)Ljava/util/List;",
-        at = @At("RETURN"), cancellable = true)
-    private static void skillcraft$applyMode(BlockState state, ServerLevel level, BlockPos pos, BlockEntity blockEntity,
-            Entity miner, ItemInstance tool, CallbackInfoReturnable<List<ItemStack>> result) {
-        if (!(miner instanceof ServerPlayer player)) return;
+    @Redirect(method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getDrops(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemInstance;)Ljava/util/List;"))
+    private static List<ItemStack> skillcraft$applyMode(BlockState state, ServerLevel level, BlockPos pos,
+            BlockEntity blockEntity, Entity miner, ItemInstance tool) {
+        var original = Block.getDrops(state, level, pos, blockEntity, miner, tool);
+        if (!(miner instanceof ServerPlayer player) || !level.getGameRules().get(GameRules.BLOCK_DROPS)) return original;
         int mode = MiningMode.active(player);
-        if (mode == 0) return;
+        if (mode == 0) return original;
         List<ItemStack> drops = new ArrayList<>();
-        for (var stack : result.getReturnValue()) {
-            if (mode == 1) MiningMode.smelt(level, stack, drops::add);
+        double experience = 0;
+        for (var stack : original) {
+            if (mode == 1) experience += MiningMode.smelt(level, stack, drops::add);
             else MiningMode.silkDrop(player, player.getMainHandItem(), stack, drops::add);
         }
-        result.setReturnValue(drops);
+        MiningMode.awardSmeltingExperience(player, experience);
+        return drops;
     }
 }

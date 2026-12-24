@@ -28,11 +28,8 @@ final class SkillDescriptions {
             case REPAIR -> "每秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前：" + active + "%。";
             case IMMUNITY -> "每级增加一个可选名额，在免疫设置中增选或取消。当前已选 " + selected + " 项。降级撤销最近一次选择。";
             case LIFE_MULTIPLIER -> "将最大生命值乘以 " + data.lifeBase() + " 的生效等级次方。";
-            case GRAPPLE -> {
-                var stats = GrappleStats.forLevel(active);
-                yield "用独立键位发射或收回钩爪。当前射程 " + stats.range() + " 格，牵引速度 "
-                    + stats.pullSpeed() + " 格/秒。4 级起钩头一刻命中。";
-            }
+            case TELEPORT -> "按快捷键朝准星指向的位置瞬移，无冷却。当前最大距离："
+                + TeleportSkill.range(active) + " 格。";
             case SMELT_SILK -> "用快捷键在无效果、自动熔炼和精准采集之间切换。";
             case CREATION -> "用浮世之尘合成或 Shift＋右键复制。以单件物品为基数并保留数据。当前产出：×" + (1L << (active + 1)) + "。";
         };

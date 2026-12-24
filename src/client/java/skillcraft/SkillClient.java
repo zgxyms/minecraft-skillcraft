@@ -46,8 +46,7 @@ public final class SkillClient implements ClientModInitializer {
             }
         } else if (client.gui.screen() == null) {
             send(0, switch (binding) {
-                case 1 -> SkillPackets.Action.HOOK_FIRE;
-                case 2 -> SkillPackets.Action.HOOK_CANCEL;
+                case 1 -> SkillPackets.Action.TELEPORT;
                 default -> SkillPackets.Action.MINING_MODE;
             });
         }

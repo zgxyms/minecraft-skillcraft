@@ -42,16 +42,31 @@ public final class MiningMode {
         emit(drop, (long) drop.getCount() * multiplier, output);
     }
 
-    public static void smelt(ServerLevel level, ItemStack drop, Consumer<ItemStack> output) {
-        if (drop.isEmpty()) return;
+    public static double smelt(ServerLevel level, ItemStack drop, Consumer<ItemStack> output) {
+        if (drop.isEmpty()) return 0;
         var input = new SingleRecipeInput(drop.copyWithCount(1));
         var recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.SMELTING, input, level);
         if (recipe.isEmpty()) {
             output.accept(drop);
-            return;
+            return 0;
         }
-        var stack = recipe.get().value().assemble(input);
+        var cooking = recipe.get().value();
+        var stack = cooking.assemble(input);
+        if (stack.isEmpty()) {
+            output.accept(drop);
+            return 0;
+        }
         emit(stack, (long) stack.getCount() * drop.getCount(), output);
+        return cooking.experience() * (double) drop.getCount();
+    }
+
+    public static void awardSmeltingExperience(ServerPlayer player, double experience) {
+        if (!(experience > 0)) return;
+        // Match furnace XP rounding after totaling the amount smelted by this drop event.
+        double whole = Math.floor(experience);
+        double rounded = whole + (player.getRandom().nextFloat() < experience - whole ? 1 : 0);
+        int points = (int) Math.min(rounded, Integer.MAX_VALUE - Experience.balance(player));
+        if (points > 0) player.giveExperiencePoints(points);
     }
 
     private static void emit(ItemStack stack, long count, Consumer<ItemStack> output) {

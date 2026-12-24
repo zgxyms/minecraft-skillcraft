@@ -16,7 +16,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
                    Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
-        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.GRAPPLE};
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT};
 
     int maxLevel(Skill skill) {
         return maxLevels.getOrDefault(skill, skill.max);
@@ -95,7 +95,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
         int integer(String key, int fallback, int max, String description) {
             entries.put(key, new Entry(Integer.toString(fallback), description + "，整数 0～" + max));
             try {
-                int value = Integer.parseInt(values.getProperty(key, Integer.toString(fallback)).trim());
+                int value = Integer.parseInt(value(key, Integer.toString(fallback)).trim());
                 if (value >= 0 && value <= max) return value;
             } catch (NumberFormatException ignored) {}
             Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
@@ -105,7 +105,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
         double decimal(String key, int fallback, int min, int max, String description) {
             entries.put(key, new Entry(Integer.toString(fallback), description + "，范围 " + min + "～" + max));
             try {
-                double value = Double.parseDouble(values.getProperty(key, Integer.toString(fallback)).trim());
+                double value = Double.parseDouble(value(key, Integer.toString(fallback)).trim());
                 if (value >= min && value <= max) return value;
             } catch (NumberFormatException ignored) {}
             Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
@@ -115,13 +115,20 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
         java.math.BigDecimal amount(String key, int fallback, int min, String description) {
             decimal(key, fallback, min, 1_000_000, description);
             try {
-                String raw = values.getProperty(key, Integer.toString(fallback)).trim();
+                String raw = value(key, Integer.toString(fallback)).trim();
                 if (!raw.matches("\\+?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)")) return java.math.BigDecimal.valueOf(fallback);
                 var value = new java.math.BigDecimal(raw);
                 if (value.compareTo(java.math.BigDecimal.valueOf(min)) >= 0
                         && value.compareTo(java.math.BigDecimal.valueOf(1_000_000)) <= 0) return value;
             } catch (NumberFormatException ignored) {}
             return java.math.BigDecimal.valueOf(fallback);
+        }
+
+        private String value(String key, String fallback) {
+            String previous = key.startsWith("skill.teleport.")
+                ? values.getProperty(key.replace("skill.teleport.", "skill.grapple."), fallback)
+                : fallback;
+            return values.getProperty(key, previous);
         }
 
         void appendComments(java.nio.file.Path path) throws IOException {
@@ -135,7 +142,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             entries.forEach((key, entry) -> {
                 content.append("# ").append(key).append("：").append(entry.comment())
                     .append("，默认 ").append(entry.fallback()).append("\n");
-                if (!values.containsKey(key)) content.append(key).append('=').append(entry.fallback()).append("\n");
+                if (!values.containsKey(key)) content.append(key).append('=').append(value(key, entry.fallback()).replace('\n', ' ').replace('\r', ' ')).append("\n");
             });
             Files.writeString(path, content);
         }

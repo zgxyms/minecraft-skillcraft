@@ -26,7 +26,7 @@ public enum Skill {
     FLIGHT(20, null, "飞翔"),
     LIFE_BUFFER(100, null, "生命缓冲"),
     LIFE_MULTIPLIER(30, null, "生命倍率"),
-    GRAPPLE(10, null, "飞檐走壁"),
+    TELEPORT(10, null, "飞檐走壁"),
     SMELT_SILK(1, null, "熔炼/精准");
 
     public final int max;

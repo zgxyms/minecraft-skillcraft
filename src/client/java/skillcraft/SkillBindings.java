@@ -14,9 +14,9 @@ import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.glfw.GLFW;
 
 final class SkillBindings {
-    static final String[] IDS = {"menu", "hook_fire", "hook_cancel", "mining_mode"};
-    static final String[] LABELS = {"打开技能界面", "发射钩爪", "收回钩爪", "切换熔炼/精准"};
-    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_H, GLFW.GLFW_KEY_J};
+    static final String[] IDS = {"menu", "teleport", "mining_mode"};
+    static final String[] LABELS = {"打开技能界面", "瞬移", "切换熔炼/精准"};
+    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_J};
     private final List<Set<Integer>> chords = new java.util.ArrayList<>();
     private final boolean[] wasDown = new boolean[IDS.length];
     private final int[] pending = new int[IDS.length];
@@ -46,6 +46,9 @@ final class SkillBindings {
                 SkillClient.LOGGER.warn("Could not read previous Skillcraft key bindings", failure);
             }
         }
+        if (!saved.containsKey("teleport") && saved.containsKey("hook_fire"))
+            saved.setProperty("teleport", saved.getProperty("hook_fire"));
+        if (oldKeys.containsKey("hook_fire")) oldKeys.setProperty("teleport", oldKeys.getProperty("hook_fire"));
         for (int i = 0; i < IDS.length; i++) {
             int fallback = DEFAULTS[i];
             String previous = oldKeys.getProperty(IDS[i]);

@@ -21,7 +21,10 @@ abstract class SmeltMobMixin {
     private void skillcraft$smelt(LivingEntity mob, ServerLevel level, DamageSource source, boolean credited,
                                   ResourceKey<LootTable> table, Consumer<ItemStack> output) {
         if (source.getEntity() instanceof ServerPlayer player && MiningMode.active(player) == 1) {
-            mob.dropFromLootTable(level, source, credited, table, item -> MiningMode.smelt(level, item, output));
+            double[] experience = {0};
+            mob.dropFromLootTable(level, source, credited, table,
+                item -> experience[0] += MiningMode.smelt(level, item, output));
+            MiningMode.awardSmeltingExperience(player, experience[0]);
         } else {
             mob.dropFromLootTable(level, source, credited, table, output);
         }

@@ -6,7 +6,6 @@
   "tooltip.skillcraft.worldly_dust.copy": "Shift＋右键复制方块或地上的物品",
   "item.skillcraft.forgotten_dust": "遗世之尘",
   "tooltip.skillcraft.forgotten_dust.erase": "主手自动飞行穿墙。Shift＋空格＋右键消除目标",
-  "key.skillcraft.hook_fire": "发射钩爪",
-  "key.skillcraft.hook_cancel": "收回钩爪",
-  "key.skillcraft.mining_mode": "切换熔炼/精准"
+  "key.skillcraft.mining_mode": "切换熔炼/精准",
+  "key.skillcraft.teleport": "瞬移"
 }

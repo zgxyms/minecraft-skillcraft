@@ -53,11 +53,9 @@ public final class Skillcraft implements ModInitializer {
             (target, context) -> setTarget(context.player(), target));
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.CopyItem.TYPE,
             (request, context) -> WorldCopy.droppedItem(context.player(), request));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Grapple.remove(handler.getPlayer()));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            Grapple.tick(server);
             boolean repairTick = server.getTickCount() % 20 == 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.isAlive()) {
@@ -115,12 +113,8 @@ public final class Skillcraft implements ModInitializer {
             sync(player);
             return;
         }
-        if (action.operation() == SkillPackets.Action.HOOK_FIRE) {
-            Grapple.fire(player);
-            return;
-        }
-        if (action.operation() == SkillPackets.Action.HOOK_CANCEL) {
-            Grapple.cancel(player);
+        if (action.operation() == SkillPackets.Action.TELEPORT) {
+            TeleportSkill.use(player);
             return;
         }
         if (action.operation() == SkillPackets.Action.MINING_MODE) {

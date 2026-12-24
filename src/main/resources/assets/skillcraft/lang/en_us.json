@@ -6,7 +6,6 @@
   "tooltip.skillcraft.worldly_dust.copy": "Sneak-use to copy a block or dropped item",
   "item.skillcraft.forgotten_dust": "Forgotten Dust",
   "tooltip.skillcraft.forgotten_dust.erase": "Fly and phase in main hand. Sneak + jump + use to erase",
-  "key.skillcraft.hook_fire": "Fire grappling hook",
-  "key.skillcraft.hook_cancel": "Release grappling hook",
-  "key.skillcraft.mining_mode": "Cycle smelting / silk touch"
+  "key.skillcraft.mining_mode": "Cycle smelting / silk touch",
+  "key.skillcraft.teleport": "Teleport"
 }

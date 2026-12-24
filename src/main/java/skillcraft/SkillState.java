@@ -235,13 +235,15 @@ public final class SkillState {
         payments.clear();
         disabled.clear();
         for (Skill skill : Skill.values()) {
-            int[] costs = data.getIntArray(skill.id()).orElseGet(() -> new int[0]);
-            int restriction = data.getIntOr(skill.id() + "_restriction", 0);
+            String savedId = skill.id();
+            if (skill == Skill.TELEPORT && data.getIntArray(savedId).isEmpty()) savedId = "grapple";
+            int[] costs = data.getIntArray(savedId).orElseGet(() -> new int[0]);
+            int restriction = data.getIntOr(savedId + "_restriction", 0);
             if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
             for (int i = 0; i < Math.min(costs.length, maxLevel(skill)); i++) {
                 ledger(skill).add(Math.max(0, costs[i]));
             }
-            if (!data.getBooleanOr(skill.id() + "_enabled", skill != Skill.INSTANT_KILL && skill != Skill.EXPERIENCE && skill != Skill.CREATION)) disabled.add(skill);
+            if (!data.getBooleanOr(savedId + "_enabled", skill != Skill.INSTANT_KILL && skill != Skill.EXPERIENCE && skill != Skill.CREATION)) disabled.add(skill);
         }
         int[] choices = data.getIntArray("immunity_choices").orElseGet(() -> new int[0]);
         for (int id : choices) {
