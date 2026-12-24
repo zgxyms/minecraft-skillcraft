@@ -1,0 +1,45 @@
+package skillcraft.mixin;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import skillcraft.Skill;
+import skillcraft.Skillcraft;
+
+@Mixin(Player.class)
+abstract class PlayerMixin {
+    @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
+    private void skillcraft$fall(ServerLevel level, DamageSource source, float damage,
+                                 CallbackInfoReturnable<Boolean> result) {
+        if ((Object) this instanceof ServerPlayer player && source.is(DamageTypeTags.IS_FALL)
+                && Skillcraft.state(player).active(Skill.FALL) > 0) result.setReturnValue(false);
+    }
+
+    @ModifyVariable(method = "actuallyHurt", index = 3, at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/player/Player;getCombatTracker()Lnet/minecraft/world/damagesource/CombatTracker;"))
+    private float skillcraft$scale(float damage, ServerLevel level, DamageSource source, float original) {
+        return Skillcraft.scaleDamage(damage, source);
+    }
+
+    @Redirect(method = "getDestroySpeed", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/player/Player;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"))
+    private boolean skillcraft$water(Player player, net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> tag) {
+        return !Skillcraft.normalMining(player) && player.isEyeInFluid(tag);
+    }
+
+    @Redirect(method = "getDestroySpeed", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/player/Player;onGround()Z"))
+    private boolean skillcraft$air(Player player) {
+        return Skillcraft.normalMining(player) || player.onGround();
+    }
+}

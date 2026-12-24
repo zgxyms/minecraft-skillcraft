@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "skillcraft.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["ServerPlayerMixin", "PlayerMixin", "LivingMixin", "LootMixin", "FortuneMixin"],
+  "injectors": {"defaultRequire": 1}
+}
