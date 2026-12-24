@@ -14,9 +14,9 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
-                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor, SkillTiming timing) {
+                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor, SkillTiming timing, HeatRay.Settings heatRay) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
-        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION, Skill.COOLDOWN_REDUCTION};
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION, Skill.COOLDOWN_REDUCTION, Skill.DROP_MULTIPLIER, Skill.HEAT_RAY};
 
     int maxLevel(Skill skill) {
         return maxLevels.getOrDefault(skill, skill.max);
@@ -67,11 +67,12 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             var prices = new EnumMap<Skill, UpgradePrice>(Skill.class);
             for (Skill skill : Skill.values()) {
                 int multiplier = switch (skill) {
-                    case DAMAGE, LIFE_MULTIPLIER, CREATION, EXPERIENCE, COOLDOWN_REDUCTION -> 10;
+                    case DAMAGE, LIFE_MULTIPLIER, CREATION, EXPERIENCE, COOLDOWN_REDUCTION, HEAT_RAY -> 10;
+                    case DROP_MULTIPLIER -> 100;
                     default -> 1;
                 };
                 String prefix = "skill." + skill.id() + ".";
-                int mode = settings.integer(prefix + "costMode", 2, 3, skill.title + "计费方式（1 固定、2 递增、3 倍增）");
+                int mode = settings.integer(prefix + "costMode", skill == Skill.DROP_MULTIPLIER ? 3 : 2, 1, 3, skill.title + "计费方式（1 固定、2 递增、3 倍增）");
                 var first = settings.amount(prefix + "baseCost", 10, 0, skill.title + "固定费用或一级基础费用");
                 var step = settings.amount(prefix + "costIncrease", 1, 0, skill.title + "每级增加的基础费用");
                 var factor = settings.amount(prefix + "costFactor", 2, 0, skill.title + "每级基础费用的倍增系数");
@@ -86,13 +87,28 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                 settings.amount(gain + "rewardIncrease", 1, 0, "方式一每级固定增加的基础经验"),
                 settings.amount(gain + "rewardLevelFactor", 1, 0, "方式二每级增加新等级乘以此系数的基础经验"),
                 settings.amount(gain + "rewardGrowthFactor", "1.5", 0, "方式三每级乘以上一级基础经验的倍率"));
+            String ray = "skill.heat_ray.";
+            var heatRay = new HeatRay.Settings(
+                growth(settings, ray + "damage", 5, 5, "每刻伤害"),
+                settings.flag(ray + "capacityScalesWithLevel", "使用额度是否随等级增长"),
+                growth(settings, ray + "capacity", 30, 1, "使用额度（秒）"),
+                settings.decimal(ray + "blockHardnessMultiplier", 20, 1, 1_000_000, "普通方块硬度换算为热射线血量的倍率"));
             settings.appendComments(path);
             return new SkillConfig(upgrade, drops, cooldown, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction, timing);
+                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction, timing, heatRay);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
+    }
+
+    private static HeatRay.Growth growth(Settings settings, String prefix, int base, int increase, String label) {
+        return new HeatRay.Growth(
+            settings.integer(prefix + "Mode", 1, 1, 3, label + "方式（1 固定递增、2 按等级递增、3 逐级倍增）"),
+            settings.decimal(prefix + "Base", base, 0, 1_000_000, label + "的一级基础值"),
+            settings.decimal(prefix + "Increase", increase, 0, 1_000_000, label + "的每级固定增量"),
+            settings.decimal(prefix + "LevelFactor", 1, 0, 1_000_000, label + "的等级系数"),
+            settings.decimal(prefix + "GrowthFactor", 2, 0, 1_000_000, label + "的逐级增长倍率"));
     }
 
     private record Entry(String fallback, String comment) {}

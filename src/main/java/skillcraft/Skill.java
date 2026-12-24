@@ -30,7 +30,16 @@ public enum Skill {
     SMELT_SILK(1, null, "熔炼/精准"),
     EXPERIENCE_GAIN(1000, null, "经验增加"),
     DAMAGE_REDUCTION(100, null, "伤害减免"),
-    COOLDOWN_REDUCTION(50, null, "冷却变短");
+    COOLDOWN_REDUCTION(50, null, "冷却变短"),
+    DROP_MULTIPLIER(10, null, "掉落倍率"),
+    HEAT_RAY(1000, null, "热射线");
+
+    boolean enabledByDefault() {
+        return switch (this) {
+            case INSTANT_KILL, EXPERIENCE, CREATION -> false;
+            default -> true;
+        };
+    }
 
     public final int max;
     public final Holder<MobEffect> effect;

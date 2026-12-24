@@ -13,6 +13,7 @@
     "FortuneMixin",
     "CraftingMixin",
     "ContainerMixin",
+    "CreativeDropMixin",
     "InstantMiningMixin",
     "BreakMixin",
     "InstantEffectMixin",

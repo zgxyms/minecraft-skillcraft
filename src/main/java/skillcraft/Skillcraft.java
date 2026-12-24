@@ -53,10 +53,17 @@ public final class Skillcraft implements ModInitializer {
             (target, context) -> setTarget(context.player(), target));
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.CopyItem.TYPE,
             (request, context) -> WorldCopy.droppedItem(context.player(), request));
+        PayloadTypeRegistry.serverboundPlay().register(SkillPackets.RayInput.TYPE, SkillPackets.RayInput.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SkillPackets.RayBeam.TYPE, SkillPackets.RayBeam.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SkillPackets.RayInput.TYPE,
+            (packet, context) -> HeatRay.input(context.player(), packet.held()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> HeatRay.input(handler.getPlayer(), false));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                HeatRay.tick(player);
+                state(player).multipliedDrops.tick(player);
                 if (player.isAlive()) {
                     if (payRefund(player)) sync(player);
                     SkillAttributes.apply(player);
@@ -221,7 +228,8 @@ public final class Skillcraft implements ModInitializer {
             config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices,
             config.experienceGain().points(state.active(Skill.EXPERIENCE_GAIN)), config.damageReductionFactor(), config.timing().factor(),
             (int) SkillTiming.ticks(state, 60), (int) SkillTiming.ticks(state, 1),
-            SkillTiming.ticks(state, config.bufferCooldownSeconds())));
+            SkillTiming.ticks(state, config.bufferCooldownSeconds()), config.heatRay().hitDamage(state.active(Skill.HEAT_RAY)),
+            config.heatRay().capacityTicks(state.active(Skill.HEAT_RAY))));
     }
 
     private static void updateEffects(ServerPlayer player) {

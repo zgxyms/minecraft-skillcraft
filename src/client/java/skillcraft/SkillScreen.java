@@ -18,7 +18,8 @@ final class SkillScreen extends Screen {
         Skill.HEALTH, Skill.LIFE_MULTIPLIER, Skill.LIFE_BUFFER, Skill.RESILIENCE, Skill.CREATION,
         Skill.DAMAGE_REDUCTION, Skill.IMMUNITY, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
         Skill.SPEED, Skill.JUMP, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING,
-        Skill.EXCAVATION, Skill.TELEPORT, Skill.SMELT_SILK, Skill.EXPERIENCE_GAIN, Skill.COOLDOWN_REDUCTION
+        Skill.EXCAVATION, Skill.TELEPORT, Skill.SMELT_SILK, Skill.EXPERIENCE_GAIN, Skill.COOLDOWN_REDUCTION,
+        Skill.DROP_MULTIPLIER, Skill.HEAT_RAY
     };
     private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
     private Button dust;

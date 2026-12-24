@@ -43,6 +43,13 @@ abstract class ServerPlayerMixin implements SkillState.Owner {
         Skillcraft.sync((ServerPlayer) (Object) this);
     }
 
+    @org.spongepowered.asm.mixin.injection.Redirect(method = "drop(Z)V", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/server/level/ServerPlayer;drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;"))
+    private net.minecraft.world.entity.item.ItemEntity skillcraft$hotbarThrow(ServerPlayer player,
+            net.minecraft.world.item.ItemStack stack, boolean randomDirection, boolean keepThrower) {
+        return skillcraft.DropMultiplier.throwItem(player, stack, randomDirection, keepThrower);
+    }
+
     @Inject(method = "giveExperiencePoints", at = @At("HEAD"), cancellable = true)
     private void skillcraft$multiplyExperience(int points, CallbackInfo ci) {
         int level = skillcraft$state.active(Skill.EXPERIENCE);

@@ -32,7 +32,9 @@ final class SkillBindingsScreen extends Screen {
             buttons[i] = addRenderableWidget(Button.builder(Component.empty(), button -> {
                 recording = index;
                 captured.clear();
-                message = "按住要绑定的键，再松开其中一个。Esc 取消。";
+                message = index == SkillBindings.HEAT_RAY
+                    ? "按住组合键再松开。Delete 清除，Esc 取消。"
+                    : "按住要绑定的键，再松开其中一个。Esc 取消。";
                 updateLabels();
             }).bounds((width - buttonWidth) / 2, height / 2 - 49 + i * 24, buttonWidth, 20).build());
         }
@@ -55,6 +57,10 @@ final class SkillBindingsScreen extends Screen {
             recording = -1;
             message = "";
             updateLabels();
+        } else if (recording == SkillBindings.HEAT_RAY && captured.isEmpty() && key.key() == GLFW.GLFW_KEY_DELETE) {
+            save(Set.of());
+            recording = -1;
+            updateLabels();
         } else if (key.key() >= GLFW.GLFW_KEY_SPACE && key.key() <= GLFW.GLFW_KEY_LAST) {
             captured.add(key.key());
         }
@@ -67,18 +73,22 @@ final class SkillBindingsScreen extends Screen {
         if (bindings.conflict(recording, captured)) {
             message = "这组键已绑定到另一项技能。";
         } else {
-            try {
-                bindings.bind(recording, captured);
-                message = "键位已保存。";
-            } catch (IOException failure) {
-                message = "保存失败，请检查配置目录权限。";
-                SkillClient.LOGGER.warn("Could not save Skillcraft key bindings", failure);
-            }
+            save(captured);
         }
         captured.clear();
         recording = -1;
         updateLabels();
         return true;
+    }
+
+    private void save(Set<Integer> keys) {
+        try {
+            bindings.bind(recording, keys);
+            message = keys.isEmpty() ? "已清除绑定。" : "键位已保存。";
+        } catch (IOException failure) {
+            message = "保存失败，请检查配置目录权限。";
+            SkillClient.LOGGER.warn("Could not save Skillcraft key bindings", failure);
+        }
     }
 
     @Override

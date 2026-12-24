@@ -50,7 +50,16 @@ public final class SkillState {
     }
 
     private final EnumMap<Skill, List<Integer>> payments = new EnumMap<>(Skill.class);
-    private final EnumSet<Skill> disabled = EnumSet.of(Skill.INSTANT_KILL, Skill.EXPERIENCE, Skill.CREATION);
+    private final EnumSet<Skill> disabled = EnumSet.noneOf(Skill.class);
+    final HeatRay.Session heatRay = new HeatRay.Session();
+    final DropMultiplier.Queue multipliedDrops = new DropMultiplier.Queue();
+
+    public SkillState() {
+        restrictions.put(Skill.DROP_MULTIPLIER, -1);
+        for (Skill skill : Skill.values()) {
+            if (!skill.enabledByDefault()) disabled.add(skill);
+        }
+    }
 
     private List<Integer> ledger(Skill skill) {
         return payments.computeIfAbsent(skill, key -> new ArrayList<>());
@@ -186,6 +195,8 @@ public final class SkillState {
 
     public void save(ValueOutput root) {
         ValueOutput data = root.child("skillcraft");
+        multipliedDrops.save(data);
+        data.putInt("heat_ray_used_ticks", heatRay.usedTicks);
         if (copiesRemaining > 0) {
             data.putLong("copies_remaining", copiesRemaining);
             data.putBoolean("drop_copies", dropCopiesAutomatically);
@@ -219,6 +230,8 @@ public final class SkillState {
 
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
+        multipliedDrops.load(data);
+        heatRay.usedTicks = Math.max(0, data.getIntOr("heat_ray_used_ticks", 0));
         experienceGainTicks = Math.clamp(data.getIntOr("experience_gain_ticks", 0), 0, 1199);
         miningMode = Math.clamp(data.getIntOr("mining_mode", 0), 0, 2);
         lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
@@ -248,14 +261,14 @@ public final class SkillState {
             String savedId = skill.id();
             if (skill == Skill.TELEPORT && data.getIntArray(savedId).isEmpty()) savedId = "grapple";
             int[] costs = data.getIntArray(savedId).orElseGet(() -> new int[0]);
-            int restriction = data.getIntOr(savedId + "_restriction", 0);
+            int restriction = data.getIntOr(savedId + "_restriction", skill == Skill.DROP_MULTIPLIER ? -1 : 0);
             if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
             // Keep the repair levels already purchased before the 100-level cap.
             int storedMax = skill == Skill.REPAIR ? 1000 : maxLevel(skill);
             for (int i = 0; i < Math.min(costs.length, storedMax); i++) {
                 ledger(skill).add(Math.max(0, costs[i]));
             }
-            if (!data.getBooleanOr(savedId + "_enabled", skill != Skill.INSTANT_KILL && skill != Skill.EXPERIENCE && skill != Skill.CREATION)) disabled.add(skill);
+            if (!data.getBooleanOr(savedId + "_enabled", skill.enabledByDefault())) disabled.add(skill);
         }
         int[] choices = data.getIntArray("immunity_choices").orElseGet(() -> new int[0]);
         for (int id : choices) {
@@ -267,6 +280,8 @@ public final class SkillState {
     }
 
     public void copyFrom(SkillState old) {
+        multipliedDrops.copyFrom(old.multipliedDrops);
+        heatRay.usedTicks = old.heatRay.usedTicks;
         miningMode = old.miningMode;
         experienceGainTicks = old.experienceGainTicks;
         lifeBufferReadyAt = old.lifeBufferReadyAt;

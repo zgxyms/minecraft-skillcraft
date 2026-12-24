@@ -4,6 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 
 public final class SkillPackets {
     private SkillPackets() {}
@@ -13,7 +14,7 @@ public final class SkillPackets {
         public static final int TELEPORT = 11;
         public static final int FLIGHT_BOOST = 12;
         public static final int MINING_MODE = 13;
-        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v14"));
+        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v15"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
             (buffer, action) -> {
                 buffer.writeVarInt(action.skill);
@@ -28,7 +29,7 @@ public final class SkillPackets {
     }
 
     public record Target(int skill, int level) implements CustomPacketPayload {
-        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v14"));
+        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v15"));
         public static final StreamCodec<FriendlyByteBuf, Target> CODEC = StreamCodec.of(
             (buffer, target) -> {
                 buffer.writeVarInt(target.skill);
@@ -85,14 +86,43 @@ public final class SkillPackets {
         }
     }
 
+    public record RayInput(boolean held) implements CustomPacketPayload {
+        public static final Type<RayInput> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "heat_ray_input"));
+        public static final StreamCodec<FriendlyByteBuf, RayInput> CODEC = StreamCodec.of(
+            (buffer, packet) -> buffer.writeBoolean(packet.held), buffer -> new RayInput(buffer.readBoolean()));
+
+        @Override
+        public Type<RayInput> type() {
+            return TYPE;
+        }
+    }
+
+    public record RayBeam(int shooter, Vec3 start, Vec3 end, boolean block) implements CustomPacketPayload {
+        public static final Type<RayBeam> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "heat_ray_beam"));
+        public static final StreamCodec<FriendlyByteBuf, RayBeam> CODEC = StreamCodec.of(
+            (buffer, packet) -> {
+                buffer.writeVarInt(packet.shooter);
+                Vec3.STREAM_CODEC.encode(buffer, packet.start);
+                Vec3.STREAM_CODEC.encode(buffer, packet.end);
+                buffer.writeBoolean(packet.block);
+            }, buffer -> new RayBeam(buffer.readVarInt(), Vec3.STREAM_CODEC.decode(buffer),
+                Vec3.STREAM_CODEC.decode(buffer), buffer.readBoolean()));
+
+        @Override
+        public Type<RayBeam> type() {
+            return TYPE;
+        }
+    }
+
     public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled,
                            int[] maxima, int[] multipliers, boolean[] locked, int immunities, int immunityLocks,
                            boolean freeEligible, boolean freeActive, int dustLocks, int dustPrice,
                            double strengthPerLevel, double damageBase, double projectilePerLevel, double healthPerLevel,
                            int revivalResistanceLevel, int revivalResistanceSeconds, int healPrice,
                            double lifeBase, long[] nextPrices, int experienceGainPoints, double damageReductionFactor, double cooldownFactor,
-                           int experienceGainInterval, int repairInterval, long lifeBufferCooldown) implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v14"));
+                           int experienceGainInterval, int repairInterval, long lifeBufferCooldown,
+                           float heatRayDamage, int heatRayCapacity) implements CustomPacketPayload {
+        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v15"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
             (buffer, snapshot) -> {
                 buffer.writeVarInt(snapshot.experience);
@@ -117,6 +147,8 @@ public final class SkillPackets {
                 buffer.writeVarInt(snapshot.experienceGainInterval);
                 buffer.writeVarInt(snapshot.repairInterval);
                 buffer.writeVarLong(snapshot.lifeBufferCooldown);
+                buffer.writeFloat(snapshot.heatRayDamage);
+                buffer.writeVarInt(snapshot.heatRayCapacity);
                 for (Skill skill : Skill.values()) {
                     int index = skill.ordinal();
                     buffer.writeVarInt(snapshot.levels[index]);
@@ -150,6 +182,8 @@ public final class SkillPackets {
                 int experienceGainInterval = buffer.readVarInt();
                 int repairInterval = buffer.readVarInt();
                 long lifeBufferCooldown = buffer.readVarLong();
+                float heatRayDamage = buffer.readFloat();
+                int heatRayCapacity = buffer.readVarInt();
                 int[] levels = new int[Skill.values().length];
                 boolean[] enabled = new boolean[levels.length];
                 int[] maxima = new int[levels.length];
@@ -168,7 +202,7 @@ public final class SkillPackets {
                 return new Snapshot(experience, multiplier, levels, enabled, maxima, multipliers, locked,
                     immunities, immunityLocks, freeEligible, freeActive, dustLocks, dustPrice,
                     strength, damage, projectile, health, reviveLevel, reviveSeconds, healPrice, lifeBase, nextPrices, experienceGainPoints, damageReductionFactor,
-                    cooldownFactor, experienceGainInterval, repairInterval, lifeBufferCooldown);
+                    cooldownFactor, experienceGainInterval, repairInterval, lifeBufferCooldown, heatRayDamage, heatRayCapacity);
             });
 
         @Override

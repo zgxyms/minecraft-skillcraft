@@ -27,9 +27,11 @@ abstract class BreakMixin {
     @Redirect(method = "destroyBlock", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/server/level/ServerLevel;removeBlock(Lnet/minecraft/core/BlockPos;Z)Z"))
     private boolean skillcraft$bedrockDrop(ServerLevel level, BlockPos pos, boolean moving) {
-        boolean bedrock = level.getBlockState(pos).is(Blocks.BEDROCK) && Excavation.level(player) == 6;
+        BlockState state = level.getBlockState(pos);
+        ItemStack forced = skillcraft.HeatRay.dropsUnbreakable(player, pos) ? new ItemStack(state.getBlock().asItem())
+            : state.is(Blocks.BEDROCK) && Excavation.level(player) == 6 ? new ItemStack(Items.BEDROCK) : ItemStack.EMPTY;
         boolean removed = level.removeBlock(pos, moving);
-        if (bedrock && removed) Block.popResource(level, pos, new ItemStack(Items.BEDROCK));
+        if (removed && !forced.isEmpty()) Block.popResource(level, pos, forced);
         return removed;
     }
 
@@ -37,6 +39,8 @@ abstract class BreakMixin {
         target = "Lnet/minecraft/world/level/block/Block;playerDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/item/ItemStack;)V"))
     private void skillcraft$virtualLoot(Block block, Level level, Player player, BlockPos pos, BlockState state,
                                         BlockEntity entity, ItemStack held) {
-        block.playerDestroy(level, player, pos, state, entity, MiningMode.tool(this.player, Excavation.lootTool(player, state, held)));
+        if (!skillcraft.HeatRay.dropsUnbreakable(this.player, pos) || block.asItem() == Items.AIR) {
+            block.playerDestroy(level, player, pos, state, entity, MiningMode.tool(this.player, Excavation.lootTool(player, state, held)));
+        }
     }
 }

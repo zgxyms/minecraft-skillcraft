@@ -14,9 +14,10 @@ import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.glfw.GLFW;
 
 final class SkillBindings {
-    static final String[] IDS = {"menu", "teleport", "mining_mode"};
-    static final String[] LABELS = {"打开技能界面", "瞬移", "切换熔炼/精准"};
-    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_J};
+    static final int HEAT_RAY = 3;
+    static final String[] IDS = {"menu", "teleport", "mining_mode", "heat_ray"};
+    static final String[] LABELS = {"打开技能界面", "瞬移", "切换熔炼/精准", "释放热射线"};
+    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_UNKNOWN};
     private final List<Set<Integer>> chords = new java.util.ArrayList<>();
     private final boolean[] wasDown = new boolean[IDS.length];
     private final int[] pending = new int[IDS.length];
@@ -66,20 +67,22 @@ final class SkillBindings {
 
     private static Set<Integer> read(String text, int fallback) {
         if (text != null) {
+            if (text.isBlank() && fallback == GLFW.GLFW_KEY_UNKNOWN) return Set.of();
             try {
                 var keys = new java.util.LinkedHashSet<Integer>();
                 for (String token : text.split(",")) {
                     int code = Integer.parseInt(token.trim());
-                    if (code < GLFW.GLFW_KEY_SPACE || code > GLFW.GLFW_KEY_LAST) return Set.of(fallback);
+                    if (code < GLFW.GLFW_KEY_SPACE || code > GLFW.GLFW_KEY_LAST) return fallback == GLFW.GLFW_KEY_UNKNOWN ? Set.of() : Set.of(fallback);
                     keys.add(code);
                 }
                 if (!keys.isEmpty()) return java.util.Collections.unmodifiableSet(keys);
             } catch (NumberFormatException ignored) {}
         }
-        return Set.of(fallback);
+        return fallback == GLFW.GLFW_KEY_UNKNOWN ? Set.of() : Set.of(fallback);
     }
 
     String label(int index) {
+        if (chords.get(index).isEmpty()) return "未绑定";
         return chords.get(index).stream()
             .map(code -> InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString())
             .collect(java.util.stream.Collectors.joining(" + "));
@@ -115,16 +118,30 @@ final class SkillBindings {
         boolean[] down = new boolean[IDS.length];
         long window = client.getWindow().handle();
         for (int i = 0; i < IDS.length; i++) {
-            down[i] = client.isWindowActive() && chords.get(i).stream().allMatch(
+            down[i] = client.isWindowActive() && !chords.get(i).isEmpty() && chords.get(i).stream().allMatch(
                 key -> GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS);
         }
         Screen screen = client.gui.screen();
         int active = client.player == null || !client.isWindowActive() ? 0
             : screen == null ? IDS.length : screen instanceof SkillScreen ? 1 : 0;
         int actions = evaluate(down, active);
-        for (int i = 0; i < IDS.length; i++) {
+        boolean rayHeld = active == IDS.length && down[HEAT_RAY] && !longerDown(down, active, HEAT_RAY);
+        for (int i = 0; i < HEAT_RAY; i++) {
             if ((actions & (1 << i)) != 0) SkillClient.runBinding(client, i);
         }
+        SkillClient.updateHeatRay(client, rayHeld && client.gui.screen() == null);
+    }
+
+    private boolean longerDown(boolean[] down, int active, int index) {
+        var keys = chords.get(index);
+        for (int i = 0; i < active; i++) {
+            if (down[i] && chords.get(i).size() > keys.size() && chords.get(i).containsAll(keys)) return true;
+        }
+        return false;
+    }
+
+    static boolean heatRayHeld(Minecraft client) {
+        return client.gui.screen() == null && client.isWindowActive() && SkillClient.heatRayHeld;
     }
 
     int evaluate(boolean[] down, int active) {
@@ -143,6 +160,7 @@ final class SkillBindings {
                 pending[i] = 0;
                 continue;
             }
+            if (i == HEAT_RAY) continue;
             if (down[i] && !wasDown[i]) pending[i] = hasLongerBinding ? 3 : 1;
             if (pending[i] > 0 && --pending[i] == 0) actions |= 1 << i;
         }

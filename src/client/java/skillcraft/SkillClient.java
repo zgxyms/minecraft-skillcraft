@@ -8,10 +8,14 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 public final class SkillClient implements ClientModInitializer {
     static SkillPackets.Snapshot snapshot;
     static SkillBindings bindings;
+    static boolean heatRayHeld;
     static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("skillcraft");
 
     @Override
     public void onInitializeClient() {
+        HeatRayRendering.register();
+        ClientPlayNetworking.registerGlobalReceiver(SkillPackets.RayBeam.TYPE,
+            (packet, context) -> HeatRayRendering.receive(context.client(), packet));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.Snapshot.TYPE, (packet, context) -> {
             snapshot = packet;
             DustAccess.clientLocks = packet.dustLocks();
@@ -24,6 +28,8 @@ public final class SkillClient implements ClientModInitializer {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             snapshot = null;
+            heatRayHeld = false;
+            HeatRayRendering.tick(null);
             DustAccess.clientLocks = 0;
             Creation.clientCreationLocked = false;
             SkillFlight.clientLevel = 0;
@@ -33,7 +39,19 @@ public final class SkillClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (bindings == null) bindings = new SkillBindings(client.gameDirectory.toPath());
             bindings.tick(client);
+            HeatRayRendering.tick(client.level);
         });
+    }
+
+    static void updateHeatRay(net.minecraft.client.Minecraft client, boolean held) {
+        int index = Skill.HEAT_RAY.ordinal();
+        held &= snapshot != null && snapshot.enabled()[index] && snapshot.levels()[index] > 0
+            && ClientPlayNetworking.canSend(SkillPackets.RayInput.TYPE);
+        if (held || heatRayHeld && ClientPlayNetworking.canSend(SkillPackets.RayInput.TYPE)) {
+            ClientPlayNetworking.send(new SkillPackets.RayInput(held));
+        }
+        heatRayHeld = held;
+        if (!held) HeatRayRendering.removeOwn(client);
     }
 
     static void runBinding(net.minecraft.client.Minecraft client, int binding) {
