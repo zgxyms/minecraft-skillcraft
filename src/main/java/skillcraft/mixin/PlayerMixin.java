@@ -5,6 +5,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import skillcraft.DustFlight;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,7 +28,8 @@ abstract class PlayerMixin {
         if ((Object) this instanceof ServerPlayer player
                 && ((source.is(DamageTypeTags.IS_FALL) && Immunity.FALL.protects(player))
                     || (source.is(DamageTypeTags.IS_FIRE) && Immunity.FIRE.protects(player))
-                    || (source.is(DamageTypeTags.IS_FREEZING) && Immunity.FREEZING.protects(player)))) {
+                    || (source.is(DamageTypeTags.IS_FREEZING) && Immunity.FREEZING.protects(player))
+                    || (DustFlight.flight(player) && !source.is(DamageTypes.GENERIC_KILL)))) {
             result.setReturnValue(false);
         }
     }
@@ -63,6 +66,7 @@ abstract class PlayerMixin {
         return Immunity.AIR_MINING.protects(player) || player.onGround();
     }
 }
+
 
 
 
