@@ -9,6 +9,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -30,10 +31,14 @@ public final class Creation {
     }
 
     public static void restorePreview(ServerPlayer player) {
-        if (Skillcraft.state(player).copiesRemaining > 0
-                && player.containerMenu instanceof AbstractCraftingMenu menu
-                && !menu.getResultSlot().getItem().has(previewCount)) {
-            menu.slotsChanged(menu.getInputGridSlots().getFirst().container);
+        SkillState state = Skillcraft.state(player);
+        if (state.dropCopiesAutomatically) {
+            int dropped = dropOverflow(player, state);
+            if (dropped > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) refresh(menu);
+        }
+        if (state.copiesRemaining > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) {
+            long shown = menu.getResultSlot().getItem().getOrDefault(previewCount, 0L);
+            if (shown != state.copiesRemaining) refresh(menu);
         }
     }
 
@@ -77,8 +82,8 @@ public final class Creation {
         return preview;
     }
 
-    public static void collect(AbstractCraftingMenu menu, ServerPlayer player) {
-        if (!menu.getCarried().isEmpty() || player.isSpectator()) return;
+    public static void collect(AbstractCraftingMenu menu, ServerPlayer player, boolean bulk) {
+        if (player.isSpectator() || (!bulk && !menu.getCarried().isEmpty())) return;
         SkillState state = Skillcraft.state(player);
         if (state.copiesRemaining == 0) {
             Recipe recipe = recipe(menu);
@@ -89,12 +94,59 @@ public final class Creation {
             recipe.catalyst.remove(1);
             recipe.target.remove(1);
         }
-        int count = (int) Math.min(state.copiesRemaining, state.pendingCopies.getMaxStackSize());
-        menu.setCarried(state.pendingCopies.copyWithCount(count));
-        state.copiesRemaining -= count;
-        if (state.copiesRemaining == 0) state.pendingCopies = ItemStack.EMPTY;
+        if (bulk) {
+            fillInventory(player, state);
+            state.dropCopiesAutomatically = state.copiesRemaining > 0;
+            if (state.dropCopiesAutomatically) dropOverflow(player, state);
+        } else {
+            int count = (int) Math.min(state.copiesRemaining, state.pendingCopies.getMaxStackSize());
+            menu.setCarried(state.pendingCopies.copyWithCount(count));
+            state.copiesRemaining -= count;
+        }
+        finishIfEmpty(state);
+        refresh(menu);
+    }
+
+    private static void fillInventory(ServerPlayer player, SkillState state) {
+        var inventory = player.getInventory();
+        int limit = state.pendingCopies.getMaxStackSize();
+        for (int slot = 0; slot < 36 && state.copiesRemaining > 0; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || !ItemStack.isSameItemSameComponents(stack, state.pendingCopies)) continue;
+            int moved = (int) Math.min(state.copiesRemaining, Math.max(0, limit - stack.getCount()));
+            stack.grow(moved);
+            state.copiesRemaining -= moved;
+        }
+        for (int slot = 0; slot < 36 && state.copiesRemaining > 0; slot++) {
+            if (!inventory.getItem(slot).isEmpty()) continue;
+            int moved = (int) Math.min(state.copiesRemaining, limit);
+            inventory.setItem(slot, state.pendingCopies.copyWithCount(moved));
+            state.copiesRemaining -= moved;
+        }
+        inventory.setChanged();
+    }
+
+    private static int dropOverflow(ServerPlayer player, SkillState state) {
+        int nearby = player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(12)).size();
+        int budget = Math.clamp(128 - nearby, 0, 16);
+        int spawned = 0;
+        while (spawned < budget && state.copiesRemaining > 0) {
+            int count = (int) Math.min(state.copiesRemaining, state.pendingCopies.getMaxStackSize());
+            if (player.drop(state.pendingCopies.copyWithCount(count), false) == null) break;
+            state.copiesRemaining -= count;
+            spawned++;
+        }
+        finishIfEmpty(state);
+        return spawned;
+    }
+
+    private static void finishIfEmpty(SkillState state) {
+        if (state.copiesRemaining != 0) return;
+        state.pendingCopies = ItemStack.EMPTY;
+        state.dropCopiesAutomatically = false;
+    }
+
+    private static void refresh(AbstractCraftingMenu menu) {
         menu.slotsChanged(menu.getInputGridSlots().getFirst().container);
     }
 }
-
-

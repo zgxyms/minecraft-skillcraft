@@ -18,9 +18,12 @@ abstract class ContainerMixin {
         if (slot != 0 || !((Object) this instanceof AbstractCraftingMenu menu)
                 || !menu.getResultSlot().getItem().has(Creation.previewCount)) return;
         if (player instanceof ServerPlayer serverPlayer) {
-            if (input == ContainerInput.PICKUP) Creation.collect(menu, serverPlayer);
+            if (input == ContainerInput.PICKUP || input == ContainerInput.QUICK_MOVE) {
+                Creation.collect(menu, serverPlayer, input == ContainerInput.QUICK_MOVE);
+            }
             menu.broadcastFullState();
         }
         ci.cancel();
     }
 }
+

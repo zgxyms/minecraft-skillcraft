@@ -10,6 +10,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 public final class SkillState {
     public net.minecraft.world.item.ItemStack pendingCopies = net.minecraft.world.item.ItemStack.EMPTY;
     public long copiesRemaining;
+    public boolean dropCopiesAutomatically;
 
     private final EnumMap<Skill, List<Integer>> payments = new EnumMap<>(Skill.class);
     private final EnumSet<Skill> disabled = EnumSet.of(Skill.INSTANT_KILL);
@@ -63,6 +64,7 @@ public final class SkillState {
         ValueOutput data = root.child("skillcraft");
         if (copiesRemaining > 0) {
             data.putLong("copies_remaining", copiesRemaining);
+            data.putBoolean("drop_copies", dropCopiesAutomatically);
             data.store("copy_item", net.minecraft.world.item.ItemStack.CODEC, pendingCopies);
         }
         for (Skill skill : Skill.values()) {
@@ -76,6 +78,7 @@ public final class SkillState {
         pendingCopies = data.read("copy_item", net.minecraft.world.item.ItemStack.CODEC)
             .orElse(net.minecraft.world.item.ItemStack.EMPTY);
         copiesRemaining = pendingCopies.isEmpty() ? 0 : Math.clamp(data.getLongOr("copies_remaining", 0), 0, 1L << 31);
+        dropCopiesAutomatically = copiesRemaining > 0 && data.getBooleanOr("drop_copies", false);
         payments.clear();
         disabled.clear();
         for (Skill skill : Skill.values()) {
@@ -90,6 +93,7 @@ public final class SkillState {
     public void copyFrom(SkillState old) {
         pendingCopies = old.pendingCopies.copy();
         copiesRemaining = old.copiesRemaining;
+        dropCopiesAutomatically = old.dropCopiesAutomatically;
         payments.clear();
         old.payments.forEach((skill, costs) -> payments.put(skill, new ArrayList<>(costs)));
         disabled.clear();
@@ -100,4 +104,5 @@ public final class SkillState {
         SkillState skillcraft$getState();
     }
 }
+
 
