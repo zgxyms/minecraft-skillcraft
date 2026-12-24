@@ -2,6 +2,10 @@ package skillcraft;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,6 +17,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class Excavation {
+    private static final TagKey<Block> SHEARS_HARVESTABLE = TagKey.create(Registries.BLOCK,
+        Identifier.fromNamespaceAndPath("skillcraft", "shears_harvestable"));
     private static final Item[] PICKS = {
         Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE
     };
@@ -40,6 +46,9 @@ public final class Excavation {
     public static ItemStack virtualTool(Player player, BlockState block) {
         int level = level(player);
         if (level == 0) return ItemStack.EMPTY;
+        if (block.is(SHEARS_HARVESTABLE) || block.is(Blocks.COBWEB)
+                || block.is(BlockTags.SHEARS_EXTREME_BREAKING_SPEED) || block.is(BlockTags.SHEARS_MAJOR_BREAKING_SPEED)
+                || block.is(BlockTags.SHEARS_MINOR_BREAKING_SPEED)) return new ItemStack(Items.SHEARS);
         Item[] tools;
         if (block.is(BlockTags.MINEABLE_WITH_PICKAXE)) tools = PICKS;
         else if (block.is(BlockTags.MINEABLE_WITH_AXE)) tools = AXES;
@@ -50,8 +59,8 @@ public final class Excavation {
     }
 
     public static ItemStack lootTool(Player player, BlockState block, ItemStack held) {
-        if (held.isCorrectToolForDrops(block)) return held;
         ItemStack tool = virtualTool(player, block);
+        if (tool.is(Items.SHEARS) ? held.is(Items.SHEARS) : held.isCorrectToolForDrops(block)) return held;
         if (tool.isEmpty()) {
             int level = level(player);
             if (level == 0 || held.isEmpty()) return held;
