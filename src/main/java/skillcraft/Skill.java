@@ -26,7 +26,8 @@ public enum Skill {
     DAMAGE(30, null, "伤害倍率"),
     REVIVAL(1000, null, "复活"),
     EXCAVATION(6, null, "挖掘"),
-    CREATION(30, null, "无中生有");
+    CREATION(30, null, "无中生有"),
+    REPAIR(100, null, "修复");
 
     public final int max;
     public final Holder<MobEffect> effect;
@@ -42,4 +43,5 @@ public enum Skill {
         return name().toLowerCase(Locale.ROOT);
     }
 }
+
 

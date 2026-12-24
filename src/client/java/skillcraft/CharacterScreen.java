@@ -1,6 +1,9 @@
 package skillcraft;
 
-import java.util.Locale;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.player.Player;
+import static skillcraft.AttributeDetails.number;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -45,7 +48,7 @@ final class CharacterScreen extends Screen {
         int panelWidth = Math.min(312, width - 14);
         int left = (width - panelWidth) / 2;
         int top = Math.max(30, (height - 154) / 2);
-        int bottom = Math.min(height - 5, top + 150);
+        int bottom = Math.min(height - 5, top + 157);
         int portraitWidth = panelWidth >= 240 ? 76 : 48;
         int contentLeft = left + portraitWidth + 17;
         int right = left + panelWidth - 10;
@@ -64,26 +67,52 @@ final class CharacterScreen extends Screen {
         graphics.fill(contentLeft, top + 34, right, top + 38, 0xFF462B37);
         graphics.fill(contentLeft, top + 34, contentLeft + healthWidth, top + 38, 0xFFEB6876);
 
-        metric(graphics, "攻击伤害", player.getAttributeValue(Attributes.ATTACK_DAMAGE), contentLeft, right, top + 46);
-        metric(graphics, "攻击速度", player.getAttributeValue(Attributes.ATTACK_SPEED), contentLeft, right, top + 59);
-        metric(graphics, "护甲", player.getArmorValue(), contentLeft, right, top + 72);
-        metric(graphics, "盔甲韧性", player.getAttributeValue(Attributes.ARMOR_TOUGHNESS), contentLeft, right, top + 85);
-        metric(graphics, "移动速度", player.getAttributeValue(Attributes.MOVEMENT_SPEED), contentLeft, right, top + 98);
-        metric(graphics, "幸运", player.getAttributeValue(Attributes.LUCK), contentLeft, right, top + 111);
-        metric(graphics, "经验等级", player.experienceLevel, contentLeft, right, top + 124);
+        if (inside(mouseX, mouseY, contentLeft, right, top + 22, 17)) {
+            details(graphics, player, "最大生命", Attributes.MAX_HEALTH, mouseX, mouseY);
+        }
+        attribute(graphics, player, "攻击伤害", Attributes.ATTACK_DAMAGE, contentLeft, right, top + 46, mouseX, mouseY);
+        attribute(graphics, player, "攻击速度", Attributes.ATTACK_SPEED, contentLeft, right, top + 58, mouseX, mouseY);
+        attribute(graphics, player, "护甲", Attributes.ARMOR, contentLeft, right, top + 70, mouseX, mouseY);
+        attribute(graphics, player, "盔甲韧性", Attributes.ARMOR_TOUGHNESS, contentLeft, right, top + 82, mouseX, mouseY);
+        attribute(graphics, player, "移动速度", Attributes.MOVEMENT_SPEED, contentLeft, right, top + 94, mouseX, mouseY);
+        attribute(graphics, player, "幸运", Attributes.LUCK, contentLeft, right, top + 106, mouseX, mouseY);
+        metric(graphics, "经验等级", Integer.toString(player.experienceLevel), contentLeft, right, top + 118);
+        var snapshot = SkillClient.snapshot;
+        if (snapshot != null) {
+            int damage = Skill.DAMAGE.ordinal();
+            int level = snapshot.enabled()[damage] ? snapshot.levels()[damage] : 0;
+            metric(graphics, "最终伤害倍率", level == 0 ? "×1" : "×10^" + level, contentLeft, right, top + 130);
+        }
         graphics.centeredText(font, title, width / 2, 11, 0xFFE3F5F3);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
-    private void metric(GuiGraphicsExtractor graphics, String label, double value, int left, int right, int y) {
+    private void attribute(GuiGraphicsExtractor graphics, Player player, String label, Holder<Attribute> key,
+                           int left, int right, int y, int mouseX, int mouseY) {
         if (y + font.lineHeight > height - 7) return;
-        String text = number(value);
-        graphics.text(font, label, left, y, 0xFFC4CFDF);
-        graphics.text(font, text, right - font.width(text), y, 0xFFF4F8FF);
+        boolean hovered = inside(mouseX, mouseY, left, right, y, 11);
+        if (hovered) {
+            graphics.fill(left - 3, y - 1, right + 3, y + 10, 0xFF324354);
+            details(graphics, player, label, key, mouseX, mouseY);
+        }
+        var instance = player.getAttribute(key);
+        metric(graphics, label, instance == null ? "—" : number(instance.getValue()), left, right, y);
     }
 
-    private static String number(double value) {
-        if (value == Math.rint(value)) return Long.toString((long) value);
-        return String.format(Locale.ROOT, "%.2f", value);
+    private void details(GuiGraphicsExtractor graphics, Player player, String label, Holder<Attribute> key,
+                         int mouseX, int mouseY) {
+        var tooltip = AttributeDetails.tooltip(label, player.getAttribute(key), minecraft.hasShiftDown(),
+            Math.max(9, (height - 20) / 10));
+        graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+    }
+
+    private static boolean inside(int x, int y, int left, int right, int top, int rowHeight) {
+        return x >= left && x <= right && y >= top && y < top + rowHeight;
+    }
+
+    private void metric(GuiGraphicsExtractor graphics, String label, String value, int left, int right, int y) {
+        if (y + font.lineHeight > height - 7) return;
+        graphics.text(font, label, left, y, 0xFFC4CFDF);
+        graphics.text(font, value, right - font.width(value), y, 0xFFF4F8FF);
     }
 }

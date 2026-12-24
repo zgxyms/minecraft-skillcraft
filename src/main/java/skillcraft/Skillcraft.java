@@ -37,9 +37,11 @@ public final class Skillcraft implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            boolean repairTick = server.getTickCount() % 20 == 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.isAlive()) {
                     updateEffects(player);
+                    if (repairTick) Repair.tick(player);
                     Creation.restorePreview(player);
                 }
             }
@@ -149,6 +151,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 
