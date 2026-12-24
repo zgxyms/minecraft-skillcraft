@@ -9,6 +9,8 @@ public final class SkillPackets {
     private SkillPackets() {}
 
     public record Action(int skill, int operation) implements CustomPacketPayload {
+        public static final int RESTORE_HEALTH = 10;
+        public static final int RESTORE_HEALTH_COST = 10;
         public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v6"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
             (buffer, action) -> {

@@ -13,7 +13,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 final class CharacterScreen extends Screen {
+    private static final int HEAL_BUTTON_WIDTH = 38;
     private final SkillScreen parent;
+    private Button healButton;
+    private int ticks;
 
     CharacterScreen(SkillScreen parent) {
         super(Component.literal("人物属性"));
@@ -28,6 +31,36 @@ final class CharacterScreen extends Screen {
     @Override
     protected void init() {
         addRenderableWidget(button(this::onClose));
+        int right = (width + panelWidth()) / 2 - 10;
+        healButton = addRenderableWidget(Button.builder(Component.literal("回血"),
+                clicked -> SkillClient.send(0, SkillPackets.Action.RESTORE_HEALTH))
+            .bounds(right - HEAL_BUTTON_WIDTH, panelTop() + 19, HEAL_BUTTON_WIDTH, 14)
+            .tooltip(Tooltip.create(Component.literal(
+                "消耗 " + SkillPackets.Action.RESTORE_HEALTH_COST + " 点经验，恢复全部生命值"))).build());
+        SkillClient.send(0, 5);
+        updateHealButton();
+    }
+
+    @Override
+    public void tick() {
+        if (++ticks % 10 == 0) SkillClient.send(0, 5);
+        updateHealButton();
+    }
+
+    private void updateHealButton() {
+        var player = minecraft.player;
+        var snapshot = SkillClient.snapshot;
+        healButton.active = player != null && player.isAlive() && !player.isSpectator()
+            && player.getHealth() < player.getMaxHealth()
+            && snapshot != null && snapshot.experience() >= SkillPackets.Action.RESTORE_HEALTH_COST;
+    }
+
+    private int panelWidth() {
+        return Math.min(312, width - 14);
+    }
+
+    private int panelTop() {
+        return Math.max(30, (height - 154) / 2);
     }
 
     @Override
@@ -45,9 +78,9 @@ final class CharacterScreen extends Screen {
         var player = minecraft.player;
         if (player == null) return;
 
-        int panelWidth = Math.min(312, width - 14);
+        int panelWidth = panelWidth();
         int left = (width - panelWidth) / 2;
-        int top = Math.max(30, (height - 154) / 2);
+        int top = panelTop();
         int bottom = Math.min(height - 5, top + 157);
         int portraitWidth = panelWidth >= 240 ? 76 : 48;
         int contentLeft = left + portraitWidth + 17;
@@ -67,7 +100,8 @@ final class CharacterScreen extends Screen {
         graphics.fill(contentLeft, top + 34, right, top + 38, 0xFF462B37);
         graphics.fill(contentLeft, top + 34, contentLeft + healthWidth, top + 38, 0xFFEB6876);
 
-        if (inside(mouseX, mouseY, contentLeft, right, top + 22, 17)) {
+        if (inside(mouseX, mouseY, contentLeft, right, top + 22, 17)
+                && !inside(mouseX, mouseY, healButton.getX(), right, healButton.getY(), healButton.getHeight())) {
             details(graphics, player, "最大生命", Attributes.MAX_HEALTH, mouseX, mouseY);
         }
         attribute(graphics, player, "攻击伤害", Attributes.ATTACK_DAMAGE, contentLeft, right, top + 46, mouseX, mouseY);

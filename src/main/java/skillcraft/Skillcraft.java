@@ -102,6 +102,17 @@ public final class Skillcraft implements ModInitializer {
     }
 
     private static void handle(ServerPlayer player, SkillPackets.Action action) {
+        if (action.operation() == SkillPackets.Action.RESTORE_HEALTH) {
+            int balance = Experience.balance(player);
+            if (player.isAlive() && !player.isSpectator()
+                    && player.getHealth() < player.getMaxHealth()
+                    && balance >= SkillPackets.Action.RESTORE_HEALTH_COST) {
+                Experience.setBalance(player, balance - SkillPackets.Action.RESTORE_HEALTH_COST);
+                player.setHealth(player.getMaxHealth());
+            }
+            sync(player);
+            return;
+        }
         if (action.operation() == 5) {
             sync(player);
             return;
