@@ -12,7 +12,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 
 record BlockRules(Map<Identifier, Double> health, Map<Identifier, Double> impacts, List<Band> bands, double minimumImpactSpeed) {
-    private record Band(double minimum, double upper, boolean inclusive, double speed) {
+    record Band(double minimum, double upper, boolean inclusive, double speed) {
         boolean includes(double hardness) {
             return hardness >= minimum && (hardness < upper || inclusive && hardness == upper);
         }
@@ -79,6 +79,10 @@ record BlockRules(Map<Identifier, Double> health, Map<Identifier, Double> impact
                 Skillcraft.LOGGER.warn("Ignoring invalid block rule at {}:{}", path, number);
             }
         }
+        return create(health, impacts, bands);
+    }
+
+    static BlockRules create(Map<Identifier, Double> health, Map<Identifier, Double> impacts, List<Band> bands) {
         double minimum = Double.POSITIVE_INFINITY;
         for (double speed : impacts.values()) if (speed > 0) minimum = Math.min(minimum, speed);
         for (Band band : bands) if (band.speed > 0) minimum = Math.min(minimum, band.speed);

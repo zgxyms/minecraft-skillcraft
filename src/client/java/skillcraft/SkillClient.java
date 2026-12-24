@@ -15,6 +15,12 @@ public final class SkillClient implements ClientModInitializer {
     public void onInitializeClient() {
         HeatRayRendering.register();
         HeatRayHud.register();
+        ClientPlayNetworking.registerGlobalReceiver(SkillPackets.ToggleFeedback.TYPE, (packet, context) -> {
+            if (context.client().gui.screen() instanceof SkillScreen screen) screen.showToggleFeedback(packet.text());
+            else context.client().gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(packet.text()), false);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(SkillPackets.ImpactRules.TYPE,
+            (packet, context) -> SavageImpact.setClientRules(packet));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.RayCharge.TYPE,
             (packet, context) -> HeatRayHud.receive(context.client(), packet));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.RayBeam.TYPE,
@@ -28,6 +34,8 @@ public final class SkillClient implements ClientModInitializer {
             int excavation = Skill.EXCAVATION.ordinal();
             Skillcraft.clientExcavation = packet.enabled()[excavation] ? packet.levels()[excavation] : 0;
             Immunity.clientMask = packet.immunities();
+            int impact = Skill.SAVAGE_IMPACT.ordinal();
+            SavageImpact.setClientActive(packet.enabled()[impact] && packet.levels()[impact] > 0);
             int fluidWalk = Skill.FLUID_WALK.ordinal();
             Skillcraft.clientFluidWalk = packet.enabled()[fluidWalk] && packet.levels()[fluidWalk] > 0;
         });
@@ -41,6 +49,8 @@ public final class SkillClient implements ClientModInitializer {
             SkillFlight.clientLevel = 0;
             Skillcraft.clientExcavation = 0;
             Immunity.clientMask = 0;
+            SavageImpact.setClientActive(false);
+            SavageImpact.setClientRules(null);
             Skillcraft.clientFluidWalk = false;
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

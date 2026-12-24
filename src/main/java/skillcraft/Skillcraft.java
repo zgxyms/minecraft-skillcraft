@@ -47,6 +47,8 @@ public final class Skillcraft implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.EraseTarget.TYPE,
             (request, context) -> DustErasure.handle(context.player(), request));
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.Snapshot.TYPE, SkillPackets.Snapshot.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SkillPackets.ImpactRules.TYPE, SkillPackets.ImpactRules.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SkillPackets.ToggleFeedback.TYPE, SkillPackets.ToggleFeedback.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Action.TYPE,
             (action, context) -> handle(context.player(), action));
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Target.TYPE,
@@ -59,7 +61,13 @@ public final class Skillcraft implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.RayInput.TYPE,
             (packet, context) -> HeatRay.input(context.player(), packet.held()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> HeatRay.input(handler.getPlayer(), false));
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            var player = handler.getPlayer();
+            sync(player);
+            if (ServerPlayNetworking.canSend(player, SkillPackets.ImpactRules.TYPE)) {
+                sender.sendPacket(new SkillPackets.ImpactRules(config.blockRules()));
+            }
+        });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -163,6 +171,12 @@ public final class Skillcraft implements ModInitializer {
         SkillState state = state(player);
         if (action.operation() == 4) {
             state.toggle(skill);
+            String feedback = (state.locked(skill) ? "管理员已锁定：" : state.enabled(skill) ? "已启用：" : "已停用：") + skill.title;
+            if (ServerPlayNetworking.canSend(player, SkillPackets.ToggleFeedback.TYPE)) {
+                ServerPlayNetworking.send(player, new SkillPackets.ToggleFeedback(feedback));
+            } else {
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(feedback));
+            }
         } else {
             int balance = Experience.balance(player);
             int delta = state.change(skill, action.operation(), balance, level -> config.price(skill, level), FreeUpgrades.active(player));

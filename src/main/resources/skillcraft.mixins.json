@@ -45,6 +45,8 @@
     "HeatRayHudMixin",
     "WorldCopyInputMixin",
     "LavaVisionMixin",
-    "DustFlightClientMixin"
+    "DustFlightClientMixin",
+    "SavageImpactPredictionMixin",
+    "SavageImpactCollisionMixin"
   ]
 }

@@ -42,6 +42,8 @@ final class SkillScreen extends Screen {
     private static final int BINARY_GRID_Y = 33;
     private static final int BINARY_ROWS = 7;
     private int ticks;
+    private String toggleFeedback = "";
+    private int toggleFeedbackTicks;
     private Skill scrollSkill;
     private double scrollRemainder;
 
@@ -192,8 +194,14 @@ final class SkillScreen extends Screen {
         button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tooltip)));
     }
 
+    void showToggleFeedback(String feedback) {
+        toggleFeedback = feedback;
+        toggleFeedbackTicks = 40;
+    }
+
     @Override
     public void tick() {
+        if (toggleFeedbackTicks > 0) toggleFeedbackTicks--;
         if (++ticks % 10 == 0) SkillClient.send(0, 5);
         if (!displayedGroups.equals(groupSkills(SkillClient.snapshot))) rebuildWidgets();
         else updateButtons();
@@ -277,7 +285,8 @@ final class SkillScreen extends Screen {
         }
         graphics.centeredText(font, data == null ? "正在同步技能…" : "经验点 " + data.experience() + "  ·  升级倍率 " + data.multiplier(),
             width / 2, binaryPage ? 18 : TITLE_Y + 21, 0xFFB9D6FF);
-        graphics.centeredText(font, "滚轮升降级 · 点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
+        graphics.centeredText(font, toggleFeedbackTicks > 0 ? toggleFeedback
+            : "滚轮升降级 · 点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
             width / 2, height - 37, 0xFFDDDDDD);
         super.extractRenderState(graphics, x, y, partialTick);
     }

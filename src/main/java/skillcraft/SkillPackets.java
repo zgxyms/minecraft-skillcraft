@@ -86,6 +86,51 @@ public final class SkillPackets {
         }
     }
 
+    record ToggleFeedback(String text) implements CustomPacketPayload {
+        static final Type<ToggleFeedback> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "toggle_feedback"));
+        static final StreamCodec<FriendlyByteBuf, ToggleFeedback> CODEC = StreamCodec.of(
+            (buffer, packet) -> buffer.writeUtf(packet.text(), 80),
+            buffer -> new ToggleFeedback(buffer.readUtf(80)));
+
+        @Override
+        public Type<ToggleFeedback> type() {
+            return TYPE;
+        }
+    }
+
+    record ImpactRules(BlockRules rules) implements CustomPacketPayload {
+        static final Type<ImpactRules> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "impact_rules"));
+        static final StreamCodec<FriendlyByteBuf, ImpactRules> CODEC = StreamCodec.of((buffer, packet) -> {
+            buffer.writeVarInt(packet.rules.impacts().size());
+            packet.rules.impacts().forEach((id, speed) -> {
+                buffer.writeIdentifier(id);
+                buffer.writeDouble(speed);
+            });
+            buffer.writeVarInt(packet.rules.bands().size());
+            for (var band : packet.rules.bands()) {
+                buffer.writeDouble(band.minimum());
+                buffer.writeDouble(band.upper());
+                buffer.writeBoolean(band.inclusive());
+                buffer.writeDouble(band.speed());
+            }
+        }, buffer -> {
+            var impacts = new java.util.HashMap<Identifier, Double>();
+            int overrides = buffer.readVarInt();
+            for (int i = 0; i < overrides; i++) impacts.put(buffer.readIdentifier(), buffer.readDouble());
+            var bands = new java.util.ArrayList<BlockRules.Band>();
+            int size = buffer.readVarInt();
+            for (int i = 0; i < size; i++) {
+                bands.add(new BlockRules.Band(buffer.readDouble(), buffer.readDouble(), buffer.readBoolean(), buffer.readDouble()));
+            }
+            return new ImpactRules(BlockRules.create(java.util.Map.of(), impacts, bands));
+        });
+
+        @Override
+        public Type<ImpactRules> type() {
+            return TYPE;
+        }
+    }
+
     public record RayInput(boolean held) implements CustomPacketPayload {
         public static final Type<RayInput> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "heat_ray_input"));
         public static final StreamCodec<FriendlyByteBuf, RayInput> CODEC = StreamCodec.of(
