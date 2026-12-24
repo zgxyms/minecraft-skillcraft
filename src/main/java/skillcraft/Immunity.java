@@ -48,7 +48,7 @@ public enum Immunity {
 
     public Skill skill() {
         return switch (this) {
-            case MINING_FATIGUE, WATER_MINING, AIR_MINING -> Skill.NORMAL_MINING;
+            case MINING_FATIGUE, WATER_MINING, AIR_MINING -> Skill.EXCAVATION;
             default -> Skill.valueOf("IMMUNITY_" + name());
         };
     }

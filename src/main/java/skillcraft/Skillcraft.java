@@ -208,7 +208,7 @@ public final class Skillcraft implements ModInitializer {
     }
 
     static void refreshSkill(ServerPlayer player, Skill skill) {
-        if (skill.binary()) Immunity.tick(player);
+        if (skill.binary() || skill == Skill.EXCAVATION) Immunity.tick(player);
         if (skill.effect != null) updateEffects(player);
         if (skill == Skill.CREATION) Creation.refreshFor(player);
         if (skill == Skill.STRENGTH || skill == Skill.HEALTH || skill == Skill.LIFE_MULTIPLIER

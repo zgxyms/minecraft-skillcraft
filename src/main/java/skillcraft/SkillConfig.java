@@ -32,15 +32,35 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
 
     static SkillConfig load() {
         var root = FabricLoader.getInstance().getConfigDir();
-        var path = root.resolve("skillcraft/skillcraft.properties");
+        var path = root.resolve("skillcraft/skillcraft.toml");
         try {
             Files.createDirectories(path.getParent());
-            var legacy = root.resolve("skillcraft.properties");
-            if (!Files.exists(path) && Files.isRegularFile(legacy)) Files.copy(legacy, path);
-            var properties = new Properties();
-            if (Files.exists(path)) {
-                try (var input = Files.newBufferedReader(path)) {
-                    properties.load(input);
+            boolean hasToml = Files.isRegularFile(path);
+            Properties properties;
+            if (hasToml) {
+                properties = new Properties();
+                var config = TomlSettings.read(path);
+                for (String key : config.dottedKeySet()) {
+                    Object value = config.get(key);
+                    if (value instanceof Double number && Double.isFinite(number)) {
+                        properties.setProperty(key, java.math.BigDecimal.valueOf(number).toPlainString());
+                    } else if (value instanceof Number || value instanceof Boolean) {
+                        properties.setProperty(key, value.toString());
+                    }
+                }
+            } else {
+                var legacy = path.resolveSibling("skillcraft.properties");
+                if (!Files.isRegularFile(legacy)) legacy = root.resolve("skillcraft.properties");
+                properties = TomlSettings.legacy(legacy);
+                if (Files.isRegularFile(legacy)) upgradeGeneratedCaps(legacy, properties);
+            }
+            for (Skill skill : Skill.values()) {
+                if (skill.id().equals(skill.legacyId())) continue;
+                String prefix = "skill." + skill.legacyId() + ".";
+                for (String key : properties.stringPropertyNames()) {
+                    if (key.startsWith(prefix)) {
+                        properties.putIfAbsent("skill." + skill.id() + "." + key.substring(prefix.length()), properties.getProperty(key));
+                    }
                 }
             }
             var settings = new Settings(properties);
@@ -99,13 +119,28 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                 settings.decimal(ray + "unbreakableBlockHealth", 30000, 1, Integer.MAX_VALUE, "原版不可破坏方块的默认热射线血量"));
             var entityReach = growth(settings, "skill.entity_reach.distance", 1, 1, "实体交互距离加成");
             var blockReach = growth(settings, "skill.block_reach.distance", 1, 1, "方块交互距离加成");
-            settings.appendComments(path);
+            if (!hasToml) settings.writeToml(path);
             return new SkillConfig(upgrade, drops, cooldown, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeGrowth, experienceGain, reduction, timing, heatRay, BlockRules.load(path.resolveSibling("block-rules.properties")),
+                Map.copyOf(prices), healPrice, lifeGrowth, experienceGain, reduction, timing, heatRay, BlockRules.load(path.resolveSibling("block-rules.toml")),
                 entityReach, blockReach);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
+        }
+    }
+
+    private static void upgradeGeneratedCaps(java.nio.file.Path legacy, Properties values) throws IOException {
+        for (String key : java.util.List.of("skill.damage.maxLevel", "skill.life_multiplier.maxLevel")) {
+            if (!"30".equals(values.getProperty(key))) continue;
+            boolean generated = false;
+            String previous = "";
+            for (String line : Files.readAllLines(legacy)) {
+                if (line.stripLeading().matches(java.util.regex.Pattern.quote(key) + "\\s*=\\s*30\\s*")) {
+                    generated = previous.startsWith("# " + key + "：") && previous.endsWith("默认 30");
+                }
+                previous = line;
+            }
+            if (generated) values.remove(key);
         }
     }
 
@@ -198,18 +233,22 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             return values.getProperty(key, previous);
         }
 
-        void appendComments(java.nio.file.Path path) throws IOException {
-            String header = "# Skillcraft 配置说明（保存后重启游戏或服务端）";
-            String old = Files.exists(path) ? Files.readString(path) : "";
-            int previousHeader = old.indexOf(header);
-            if (previousHeader >= 0 && entries.keySet().stream().allMatch(values::containsKey)) return;
-            var content = new StringBuilder(old);
-            if (!old.isEmpty()) content.append("\n");
-            content.append(header).append("\n");
+        void writeToml(java.nio.file.Path path) throws IOException {
+            var content = new StringBuilder("# Skillcraft 主配置，修改后重启游戏或服务端。\n\n");
             entries.forEach((key, entry) -> {
-                content.append("# ").append(key).append("：").append(entry.comment())
-                    .append("，默认 ").append(entry.fallback()).append("\n");
-                if (!values.containsKey(key)) content.append(key).append('=').append(value(key, entry.fallback()).replace('\n', ' ').replace('\r', ' ')).append("\n");
+                content.append("# ").append(entry.comment()).append("，默认 ").append(entry.fallback()).append("\n");
+                String raw = value(key, entry.fallback()).trim();
+                if (raw.equalsIgnoreCase("true") || raw.equalsIgnoreCase("false")) {
+                    raw = raw.toLowerCase(java.util.Locale.ROOT);
+                } else {
+                    try {
+                        var number = new java.math.BigDecimal(raw);
+                        raw = number.scale() >= -100 && number.scale() <= 100 ? number.toPlainString() : entry.fallback();
+                    } catch (NumberFormatException failure) {
+                        raw = entry.fallback();
+                    }
+                }
+                content.append(key).append(" = ").append(raw).append("\n\n");
             });
             Files.writeString(path, content);
         }

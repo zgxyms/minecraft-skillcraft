@@ -34,12 +34,11 @@ final class SkillDescriptions {
                 + seconds(data.lifeBufferCooldown()) + " 秒。";
             case FLIGHT -> "在空中按住 Shift 滑翔，松开即结束。可用烟花或主手空手右键助推。当前速度倍率："
                 + (active == 0 ? "未生效" : "×" + active) + "。";
-            case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。当前生效：" + active + " 级。";
+            case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。生效等级大于 0 时，免疫挖掘疲劳并取消水下和悬空挖掘惩罚。当前生效：" + active + " 级。";
             case REPAIR -> "每 " + seconds(data.repairInterval()) + " 秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前最多修复：" + Math.min(100, active) + "%。";
             case LIFE_MULTIPLIER -> "将最大生命值乘以当前倍率。当前：×" + AttributeDetails.number(data.lifeMultiplier()) + "。";
             case TELEPORT -> "按快捷键朝准星指向的位置瞬移，无冷却，成功后获得 1 秒缓降。当前最大距离："
                 + TeleportSkill.range(active) + " 格。";
-            case NORMAL_MINING -> "取消水下和悬空的挖掘惩罚，完全免疫挖掘疲劳。";
             case DISGUISE -> "生物视你为同类。受到你的攻击时，按原版规则反击。";
             case FLUID_WALK -> "在流体表面行走，按 Shift 可沉入流体。";
             case ENTITY_REACH -> "增加实体触摸、交互和攻击距离。";

@@ -236,7 +236,7 @@ public final class SkillState {
         disabled.clear();
         for (Skill skill : Skill.values()) {
             String savedId = skill.id();
-            if (skill == Skill.TELEPORT && data.getIntArray(savedId).isEmpty()) savedId = "grapple";
+            if (data.getIntArray(savedId).isEmpty()) savedId = skill == Skill.TELEPORT ? "grapple" : skill.legacyId();
             int[] costs = data.getIntArray(savedId).orElseGet(() -> new int[0]);
             int restriction = data.getIntOr(savedId + "_restriction", 0);
             if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
@@ -247,7 +247,22 @@ public final class SkillState {
             }
             if (!data.getBooleanOr(savedId + "_enabled", skill.enabledByDefault())) disabled.add(skill);
         }
+        data.getIntArray("normal_mining").ifPresent(costs -> {
+            long paid = java.util.Arrays.stream(costs).mapToLong(cost -> Math.max(0, cost)).sum();
+            if (costs.length > 0) migrateNormalMining(paid, data.getBooleanOr("normal_mining_enabled", true),
+                data.getIntOr("normal_mining_restriction", 0) != 0);
+        });
         data.getIntArray("immunity").ifPresent(costs -> migrateImmunities(data, costs));
+    }
+
+    private void migrateNormalMining(long paid, boolean enabled, boolean locked) {
+        Skill excavation = Skill.EXCAVATION;
+        var levels = ledger(excavation);
+        if (levels.isEmpty() && !locked && !locked(excavation) && maxLevel(excavation) > 0) {
+            levels.add((int) Math.min(paid, Integer.MAX_VALUE));
+            pendingRefund += Math.max(0, paid - Integer.MAX_VALUE);
+            if (!enabled) disabled.add(excavation);
+        } else pendingRefund += paid;
     }
 
     private void migrateImmunities(ValueInput data, int[] costs) {
@@ -257,6 +272,8 @@ public final class SkillState {
         int locks = data.getIntOr("immunity_locks", 0);
         var oldChoices = EnumSet.noneOf(Immunity.class);
         int paid = 0;
+        long miningFees = 0;
+        boolean miningSelected = false;
         for (int id : choices) {
             if (paid >= costs.length) break;
             if (id < 0 || id >= Immunity.OPTIONS.length) continue;
@@ -264,6 +281,11 @@ public final class SkillState {
             if (!oldChoices.add(option)) continue;
             Skill skill = option.skill();
             int cost = Math.max(0, costs[paid++]);
+            if (skill == Skill.EXCAVATION) {
+                miningSelected = true;
+                miningFees += cost;
+                continue;
+            }
             var ledger = ledger(skill);
             if (ledger.isEmpty()) ledger.add(cost);
             else {
@@ -273,9 +295,10 @@ public final class SkillState {
             }
             if (!enabled) disabled.add(skill);
         }
+        if (miningSelected) migrateNormalMining(miningFees, enabled, locked);
         while (paid < costs.length) pendingRefund += Math.max(0, costs[paid++]);
         for (Immunity option : Immunity.OPTIONS) {
-            if (locked || (locks & option.bit()) != 0) restrictions.put(option.skill(), -1);
+            if (option.skill() != Skill.EXCAVATION && (locked || (locks & option.bit()) != 0)) restrictions.put(option.skill(), -1);
         }
     }
 

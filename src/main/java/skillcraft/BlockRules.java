@@ -32,19 +32,71 @@ record BlockRules(Map<Identifier, Double> health, Map<Identifier, Double> impact
     }
 
     static BlockRules load(Path path) throws IOException {
-        if (!Files.exists(path)) Files.writeString(path, """
-            # Skillcraft 方块配置，保存后重启。方块 ID 支持原版和模组。
-            # 热射线方块血量覆盖，最低 1 点。未配置时使用主配置计算。
-            # health.minecraft:bedrock=30000
-            # 单个方块的撞击速度门槛优先，单位为格/秒。0 表示不能撞碎。
-            # impact.block.minecraft:obsidian=64
-            # 下面是野蛮冲击的硬度分档，可增删。重叠取最高门槛，未匹配为 0。
-            # 整数档位 0-49 覆盖 [0,50)，50-.. 表示从 50 起无上限。
-            # 小数边界可用 0-<49.5（不含 49.5）或 49.5-50.5（含两端）。
-            # 负硬度的原版不可破坏方块只接受单个方块设置。
-            impact.hardness.0-49=32
-            impact.hardness.50-..=64
+        if (Files.exists(path)) {
+            var config = TomlSettings.read(path);
+            var health = readOverrides(config.getTableOrEmpty("health"), 1);
+            var impacts = readOverrides(config.getTableOrEmpty("impact.block"), 0);
+            var bands = new ArrayList<Band>();
+            var entries = config.getArrayOrEmpty("impact.hardness");
+            for (int i = 0; i < entries.size(); i++) {
+                var table = entries.getTable(i);
+                double minimum = numeric(table.get("minimum"), 0);
+                Object upperValue = table.get("upper");
+                double upper = upperValue == null ? Double.POSITIVE_INFINITY : numeric(upperValue, minimum);
+                bands.add(new Band(minimum, upper, Boolean.TRUE.equals(table.get("inclusive")), numeric(table.get("speed"), 0)));
+            }
+            return create(health, impacts, bands);
+        }
+
+        Path legacy = path.resolveSibling("block-rules.properties");
+        var rules = Files.isRegularFile(legacy) ? loadLegacy(legacy) : create(Map.of(), Map.of(), List.of(
+            new Band(0, 50, false, 32), new Band(50, Double.POSITIVE_INFINITY, false, 64)));
+        rules.writeToml(path);
+        return rules;
+    }
+
+    private static Map<Identifier, Double> readOverrides(org.tomlj.TomlTable table, double lower) {
+        var result = new HashMap<Identifier, Double>();
+        for (String key : table.keySet()) result.put(Identifier.parse(key), numeric(table.get(List.of(key)), lower));
+        return result;
+    }
+
+    private static double numeric(Object value, double minimum) {
+        if (value instanceof Number number && Double.isFinite(number.doubleValue()) && number.doubleValue() >= minimum) {
+            return number.doubleValue();
+        }
+        throw new IllegalArgumentException("Invalid Skillcraft block rule value: " + value);
+    }
+
+    private void writeToml(Path path) throws IOException {
+        var content = new StringBuilder("""
+            # Skillcraft 方块配置，保存后重启。支持原版和模组的方块 ID。
+            [health]
+            # 热射线方块血量覆盖，最低 1 点。
+            # "minecraft:bedrock" = 30000
             """);
+        appendOverrides(content, health);
+        content.append("\n[impact.block]\n# 方块撞击门槛，单位格/秒。0 代表不可撞碎。\n# \"minecraft:obsidian\" = 64\n");
+        appendOverrides(content, impacts);
+        content.append("\n# 硬度分档。重叠取最高速度，无匹配为 0。\n");
+        content.append("# minimum 含下界，省略 upper 表示无上限。inclusive 为 true 时包含上界。\n");
+        for (Band band : bands) {
+            content.append("\n[[impact.hardness]]\nminimum = ").append(band.minimum).append("\n");
+            if (Double.isFinite(band.upper)) {
+                content.append("upper = ").append(band.upper).append("\ninclusive = ").append(band.inclusive).append("\n");
+            }
+            content.append("speed = ").append(band.speed).append("\n");
+        }
+        Files.writeString(path, content);
+    }
+
+    private static void appendOverrides(StringBuilder content, Map<Identifier, Double> values) {
+        values.entrySet().stream().sorted(Map.Entry.comparingByKey())
+            .forEach(entry -> content.append(TomlSettings.quote(entry.getKey().toString())).append(" = ")
+                .append(entry.getValue()).append("\n"));
+    }
+
+    private static BlockRules loadLegacy(Path path) throws IOException {
         var health = new HashMap<Identifier, Double>();
         var impacts = new HashMap<Identifier, Double>();
         var bands = new ArrayList<Band>();

@@ -16,7 +16,7 @@ public enum Skill {
     EXPERIENCE(30, null, "经验倍率"),
     RESILIENCE(5, MobEffects.RESISTANCE, "坚韧"),
     FORTUNE(1000, null, "时运"),
-    DAMAGE(30, null, "伤害倍率"),
+    DAMAGE(1000, null, "伤害倍率"),
     REVIVAL(1000, null, "复活"),
     EXCAVATION(6, null, "挖掘"),
     CREATION(30, null, "无中生有"),
@@ -24,7 +24,7 @@ public enum Skill {
     PROJECTILE_POWER(1000, null, "投射强击"),
     FLIGHT(20, null, "飞翔"),
     LIFE_BUFFER(100, null, "生命缓冲"),
-    LIFE_MULTIPLIER(30, null, "生命倍率"),
+    LIFE_MULTIPLIER(1000, null, "生命倍率"),
     TELEPORT(10, null, "瞬移"),
     SMELT_SILK(1, null, "熔炼/精准"),
     EXPERIENCE_GAIN(1000, null, "经验增加"),
@@ -48,15 +48,14 @@ public enum Skill {
     IMMUNITY_OOZING(1, null, "免疫渗浆"),
     IMMUNITY_INFESTED(1, null, "免疫虫蚀"),
     IMMUNITY_FALL(1, null, "免疫掉落伤害"),
-    IMMUNITY_BREATHING(1, null, "免疫水下呼吸"),
-    IMMUNITY_NIGHT_VISION(1, null, "免疫夜视"),
-    IMMUNITY_LAVA_VISION(1, null, "免疫岩浆夜视"),
-    IMMUNITY_FLUID_FREEDOM(1, null, "免疫流体无碍"),
+    IMMUNITY_BREATHING(1, null, "水下呼吸"),
+    IMMUNITY_NIGHT_VISION(1, null, "夜视"),
+    IMMUNITY_LAVA_VISION(1, null, "岩浆夜视"),
+    IMMUNITY_FLUID_FREEDOM(1, null, "流体无碍"),
     IMMUNITY_FIRE(1, null, "免疫火焰"),
     IMMUNITY_KNOCKBACK(1, null, "免疫击退"),
     IMMUNITY_EXPLOSION_KNOCKBACK(1, null, "免疫爆炸击退"),
     IMMUNITY_FREEZING(1, null, "免疫冻伤"),
-    NORMAL_MINING(1, null, "正常挖掘"),
     DISGUISE(1, null, "伪装"),
     FLUID_WALK(1, null, "流体行走"),
     ENTITY_REACH(100, null, "远近手α"),
@@ -86,6 +85,16 @@ public enum Skill {
     }
 
     public String id() {
+        return switch (this) {
+            case IMMUNITY_BREATHING -> "water_breathing";
+            case IMMUNITY_NIGHT_VISION -> "night_vision";
+            case IMMUNITY_LAVA_VISION -> "lava_vision";
+            case IMMUNITY_FLUID_FREEDOM -> "fluid_freedom";
+            default -> legacyId();
+        };
+    }
+
+    public String legacyId() {
         return name().toLowerCase(Locale.ROOT);
     }
 }

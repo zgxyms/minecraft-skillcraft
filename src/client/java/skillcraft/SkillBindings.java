@@ -36,26 +36,23 @@ final class SkillBindings {
     private final Path file;
 
     SkillBindings(Path gameDirectory) {
-        file = gameDirectory.resolve("config/skillcraft/skillcraft-keybinds.properties");
-        Path legacy = gameDirectory.resolve("config/skillcraft-keybinds.properties");
+        file = gameDirectory.resolve("config/skillcraft/skillcraft-keybinds.toml");
+        Path legacy = file.resolveSibling("skillcraft-keybinds.properties");
+        if (!Files.isRegularFile(legacy)) legacy = gameDirectory.resolve("config/skillcraft-keybinds.properties");
         Path source = Files.isRegularFile(file) ? file : legacy;
         var saved = new Properties();
         try {
-            if (Files.exists(source)) {
-                try (var reader = Files.newBufferedReader(source)) {
-                    saved.load(reader);
+            if (source.equals(file)) {
+                var toml = TomlSettings.read(file);
+                for (String key : toml.dottedKeySet()) {
+                    if (!(toml.get(key) instanceof org.tomlj.TomlArray array)) continue;
+                    var codes = new java.util.StringJoiner(",");
+                    for (int i = 0; i < array.size(); i++) codes.add(Long.toString(array.getLong(i)));
+                    saved.setProperty(key, codes.toString());
                 }
-            }
+            } else saved.putAll(TomlSettings.legacy(legacy));
         } catch (IOException | IllegalArgumentException failure) {
             SkillClient.LOGGER.warn("Could not read {}", file, failure);
-        }
-        if (source.equals(legacy) && Files.isRegularFile(legacy) && !Files.exists(file)) {
-            try {
-                Files.createDirectories(file.getParent());
-                Files.copy(legacy, file);
-            } catch (IOException failure) {
-                SkillClient.LOGGER.warn("Could not migrate Skillcraft bindings", failure);
-            }
         }
         var oldKeys = new Properties();
         Path options = gameDirectory.resolve("options.txt");
@@ -86,7 +83,15 @@ final class SkillBindings {
                     }
                 } catch (IllegalArgumentException ignored) {}
             }
-            chords.add(read(saved.getProperty(key(i)), fallback));
+            String previousId = i < TOGGLE_START ? key(i) : "toggle." + SKILLS[i - TOGGLE_START].legacyId();
+            chords.add(read(saved.getProperty(key(i), saved.getProperty(previousId)), fallback));
+        }
+        if (!Files.exists(file)) {
+            try {
+                save(-1, Set.of());
+            } catch (IOException failure) {
+                SkillClient.LOGGER.warn("Could not create TOML key bindings", failure);
+            }
         }
     }
 
@@ -121,22 +126,25 @@ final class SkillBindings {
     }
 
     void bind(int index, Set<Integer> keys) throws IOException {
-        var values = new Properties();
+        save(index, keys);
+        chords.set(index, java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(keys)));
+    }
+
+    private void save(int index, Set<Integer> keys) throws IOException {
+        var content = new StringBuilder("# Skillcraft 键位。数组按录入顺序保存 GLFW 键码，空数组表示未绑定。\n");
         for (int i = 0; i < BINDING_COUNT; i++) {
             var chord = i == index ? keys : chords.get(i);
-            values.setProperty(key(i), chord.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+            content.append(key(i)).append(" = ").append(chord.stream().map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(", ", "[", "]"))).append("\n");
         }
         Files.createDirectories(file.getParent());
         Path temporary = Files.createTempFile(file.getParent(), "skillcraft-keys", ".tmp");
         try {
-            try (var writer = Files.newBufferedWriter(temporary)) {
-                values.store(writer, "Skillcraft key bindings");
-            }
+            Files.writeString(temporary, content);
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(temporary);
         }
-        chords.set(index, java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(keys)));
     }
 
     void tick(Minecraft client) {
