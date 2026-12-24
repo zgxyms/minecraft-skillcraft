@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 
 public final class Creation {
     public static Item dust;
+    public static Item forgottenDust;
     public static DataComponentType<Long> previewCount;
 
     private Creation() {}
@@ -25,6 +26,8 @@ public final class Creation {
         Identifier id = Identifier.fromNamespaceAndPath("skillcraft", "worldly_dust");
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id);
         dust = Registry.register(BuiltInRegistries.ITEM, key, new WorldlyDust(new Item.Properties().setId(key)));
+        var forgottenKey = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("skillcraft", "forgotten_dust"));
+        forgottenDust = Registry.register(BuiltInRegistries.ITEM, forgottenKey, new ForgottenDust(new Item.Properties().setId(forgottenKey)));
         previewCount = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE,
             Identifier.fromNamespaceAndPath("skillcraft", "preview_count"),
             DataComponentType.<Long>builder().persistent(Codec.LONG).networkSynchronized(ByteBufCodecs.VAR_LONG).build());
@@ -44,11 +47,11 @@ public final class Creation {
         }
     }
 
-    public static void purchase(ServerPlayer player) {
+    public static void purchase(ServerPlayer player, Item type) {
         int balance = Experience.balance(player);
         if (balance < 1 || player.isSpectator()) return;
         Experience.setBalance(player, balance - 1);
-        ItemStack item = new ItemStack(dust);
+        ItemStack item = new ItemStack(type);
         if (!player.getInventory().add(item)) player.drop(item, false);
     }
 
@@ -186,6 +189,7 @@ public final class Creation {
         menu.slotsChanged(menu.getInputGridSlots().getFirst().container);
     }
 }
+
 
 
 

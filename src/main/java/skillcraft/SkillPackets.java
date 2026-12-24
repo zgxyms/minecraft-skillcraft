@@ -66,6 +66,21 @@ public final class SkillPackets {
         }
     }
 
+    public record EraseTarget(boolean block, long target) implements CustomPacketPayload {
+        public static final Type<EraseTarget> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "erase_target"));
+        public static final StreamCodec<FriendlyByteBuf, EraseTarget> CODEC = StreamCodec.of(
+            (buffer, request) -> {
+                buffer.writeBoolean(request.block);
+                buffer.writeLong(request.target);
+            },
+            buffer -> new EraseTarget(buffer.readBoolean(), buffer.readLong()));
+
+        @Override
+        public Type<EraseTarget> type() {
+            return TYPE;
+        }
+    }
+
     public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled, int immunities,
                            boolean freeEligible, boolean freeActive)
             implements CustomPacketPayload {
@@ -103,6 +118,7 @@ public final class SkillPackets {
         }
     }
 }
+
 
 
 

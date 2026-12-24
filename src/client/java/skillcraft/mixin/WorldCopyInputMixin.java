@@ -7,6 +7,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import skillcraft.DustFlight;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -23,24 +26,21 @@ abstract class WorldCopyInputMixin {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void skillcraft$copyDroppedItem(CallbackInfo ci) {
-        if (player == null || player.isSpectator() || player.isHandsBusy() || !player.isShiftKeyDown()
-                || !ClientPlayNetworking.canSend(SkillPackets.CopyItem.TYPE)) return;
+        if (player == null || player.isSpectator() || player.isHandsBusy()) return;
+        if (DustFlight.phase(player) && DustFlight.erasingChord(player)
+                && ClientPlayNetworking.canSend(SkillPackets.EraseTarget.TYPE)) {
+            skillcraft$erase();
+            ci.cancel();
+            return;
+        }
+        if (!player.isShiftKeyDown() || !ClientPlayNetworking.canSend(SkillPackets.CopyItem.TYPE)) return;
 
         InteractionHand hand;
         if (player.getMainHandItem().is(Creation.dust)) hand = InteractionHand.MAIN_HAND;
         else if (player.getOffhandItem().is(Creation.dust)) hand = InteractionHand.OFF_HAND;
         else return;
 
-        var eye = player.getEyePosition();
-        double distance = player.entityInteractionRange();
-        double limit = distance * distance;
-        if (hitResult != null && hitResult.getType() != HitResult.Type.MISS) {
-            limit = Math.min(limit, eye.distanceToSqr(hitResult.getLocation()));
-        }
-        var delta = player.getViewVector(1).scale(distance);
-        var hit = ProjectileUtil.getEntityHitResult(player, eye, eye.add(delta),
-            player.getBoundingBox().expandTowards(delta).inflate(0.5),
-            entity -> entity instanceof ItemEntity && entity.isAlive(), limit);
+        var hit = skillcraft$groundItemHit();
         if (hit == null) return;
 
         rightClickDelay = 4;
@@ -48,4 +48,32 @@ abstract class WorldCopyInputMixin {
         player.swing(hand);
         ci.cancel();
     }
+    @org.spongepowered.asm.mixin.Unique
+    private void skillcraft$erase() {
+        rightClickDelay = 4;
+        var droppedItem = skillcraft$groundItemHit();
+        SkillPackets.EraseTarget target;
+        if (droppedItem != null) target = new SkillPackets.EraseTarget(false, droppedItem.getEntity().getId());
+        else if (hitResult instanceof EntityHitResult entity) target = new SkillPackets.EraseTarget(false, entity.getEntity().getId());
+        else if (hitResult instanceof BlockHitResult block && hitResult.getType() == HitResult.Type.BLOCK) {
+            target = new SkillPackets.EraseTarget(true, block.getBlockPos().asLong());
+        } else return;
+        ClientPlayNetworking.send(target);
+        player.swing(InteractionHand.MAIN_HAND);
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private EntityHitResult skillcraft$groundItemHit() {
+        var eye = player.getEyePosition();
+        double distance = player.entityInteractionRange();
+        double limit = distance * distance;
+        if (hitResult != null && hitResult.getType() != HitResult.Type.MISS) {
+            limit = Math.min(limit, eye.distanceToSqr(hitResult.getLocation()));
+        }
+        var delta = player.getViewVector(1).scale(distance);
+        return ProjectileUtil.getEntityHitResult(player, eye, eye.add(delta),
+            player.getBoundingBox().expandTowards(delta).inflate(0.5),
+            entity -> entity instanceof ItemEntity && entity.isAlive(), limit);
+    }
 }
+

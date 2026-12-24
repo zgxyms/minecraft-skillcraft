@@ -33,13 +33,16 @@ final class SkillScreen extends Screen {
     protected void init() {
         cards.clear();
         addRenderableWidget(CharacterScreen.button(() -> minecraft.gui.setScreen(new CharacterScreen(this))));
-        var dust = addRenderableWidget(Button.builder(Component.literal("尘"), clicked -> SkillClient.send(0, 6))
+        var dust = addRenderableWidget(Button.builder(Component.literal("浮"), clicked -> SkillClient.send(0, 6))
             .bounds(34, 6, 24, 20).build());
         dust.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个浮世之尘")));
+        var forgotten = addRenderableWidget(Button.builder(Component.literal("遗"), clicked -> SkillClient.send(0, 9))
+            .bounds(34, 27, 24, 20).build());
+        forgotten.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个遗世之尘")));
         addRenderableWidget(Button.builder(Component.literal("免疫设置"), clicked -> openImmunity())
             .bounds(width - 61, 6, 55, 20).build());
         int columns = 5;
-        int rows = Math.max(1, (height - 74) / 31);
+        int rows = Math.max(1, (height - 86) / 31);
         int pageSize = columns * rows;
         int pages = (SKILLS.length + pageSize - 1) / pageSize;
         page = Math.min(page, pages - 1);
@@ -48,7 +51,7 @@ final class SkillScreen extends Screen {
         for (int i = 0; i < pageSize && page * pageSize + i < SKILLS.length; i++) {
             Skill skill = SKILLS[page * pageSize + i];
             SkillCard button = new SkillCard(skill, left + (i % columns) * (buttonWidth + 4),
-                39 + (i / columns) * 31, buttonWidth);
+                51 + (i / columns) * 31, buttonWidth);
             cards.put(skill, addRenderableWidget(button));
         }
         if (pages > 1) {
@@ -203,6 +206,7 @@ final class SkillScreen extends Screen {
         }
     }
 }
+
 
 
 

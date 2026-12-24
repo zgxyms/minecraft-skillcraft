@@ -43,6 +43,9 @@ public final class Skillcraft implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Action.TYPE, SkillPackets.Action.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Target.TYPE, SkillPackets.Target.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.CopyItem.TYPE, SkillPackets.CopyItem.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SkillPackets.EraseTarget.TYPE, SkillPackets.EraseTarget.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SkillPackets.EraseTarget.TYPE,
+            (request, context) -> DustErasure.handle(context.player(), request));
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.Snapshot.TYPE, SkillPackets.Snapshot.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Action.TYPE,
             (action, context) -> handle(context.player(), action));
@@ -102,8 +105,8 @@ public final class Skillcraft implements ModInitializer {
             sync(player);
             return;
         }
-        if (action.operation() == 6 && player.isAlive()) {
-            Creation.purchase(player);
+        if ((action.operation() == 6 || action.operation() == 9) && player.isAlive()) {
+            Creation.purchase(player, action.operation() == 6 ? Creation.dust : Creation.forgottenDust);
             sync(player);
             return;
         }
@@ -205,6 +208,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 
