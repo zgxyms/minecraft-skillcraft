@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class Creation {
+    private static final int MAX_OVERFLOW_ITEMS = 6400;
     public static Item dust;
     public static DataComponentType<Long> previewCount;
 
@@ -96,6 +97,7 @@ public final class Creation {
         }
         if (bulk) {
             fillInventory(player, state);
+            state.copiesRemaining = Math.min(state.copiesRemaining, MAX_OVERFLOW_ITEMS);
             state.dropCopiesAutomatically = state.copiesRemaining > 0;
             if (state.dropCopiesAutomatically) dropOverflow(player, state);
         } else {
@@ -127,6 +129,7 @@ public final class Creation {
     }
 
     private static int dropOverflow(ServerPlayer player, SkillState state) {
+        state.copiesRemaining = Math.min(state.copiesRemaining, MAX_OVERFLOW_ITEMS);
         int nearby = player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(12)).size();
         int budget = Math.clamp(128 - nearby, 0, 16);
         int spawned = 0;
@@ -150,3 +153,4 @@ public final class Creation {
         menu.slotsChanged(menu.getInputGridSlots().getFirst().container);
     }
 }
+

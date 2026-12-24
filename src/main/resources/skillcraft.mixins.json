@@ -17,6 +17,8 @@
     "defaultRequire": 1
   },
   "client": [
-    "CraftingScreenMixin"
+    "CraftingScreenMixin",
+    "DustRenderStateMixin",
+    "DustModelResolverMixin"
   ]
 }
