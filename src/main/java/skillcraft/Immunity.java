@@ -28,7 +28,9 @@ public enum Immunity {
     AIR_MINING("悬空挖掘惩罚", null),
     FALL("掉落伤害", null),
     BREATHING("水下呼吸", null),
-    NIGHT_VISION("夜视", null);
+    NIGHT_VISION("夜视", null),
+    LAVA_VISION("岩浆夜视", null),
+    FLUID_FREEDOM("流体无碍", null);
 
     public static final Immunity[] OPTIONS = values();
     public static int clientMask;
@@ -81,4 +83,5 @@ public enum Immunity {
         }
     }
 }
+
 

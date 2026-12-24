@@ -11,7 +11,6 @@ public enum Skill {
     SPEED(10, MobEffects.SPEED, "速度"),
     REGENERATION(256, MobEffects.REGENERATION, "生命恢复"),
     HEALTH(10000, null, "生命健康"),
-    DOLPHIN(1, MobEffects.DOLPHINS_GRACE, "海豚恩惠"),
     LOOTING(256, null, "抢夺"),
     HASTE(10, MobEffects.HASTE, "匆忙"),
     INSTANT_KILL(1000, null, "秒杀"),
@@ -24,7 +23,7 @@ public enum Skill {
     EXCAVATION(6, null, "挖掘"),
     CREATION(30, null, "无中生有"),
     REPAIR(100, null, "修复"),
-    IMMUNITY(21, null, "免疫"),
+    IMMUNITY(23, null, "免疫"),
     PROJECTILE_POWER(256, null, "投射强击");
 
     public final int max;
@@ -41,6 +40,7 @@ public enum Skill {
         return name().toLowerCase(Locale.ROOT);
     }
 }
+
 
 
 

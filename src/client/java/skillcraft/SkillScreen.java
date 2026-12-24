@@ -17,7 +17,7 @@ final class SkillScreen extends Screen {
     private static final Skill[] SKILLS = {
         Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.LOOTING, Skill.FORTUNE,
         Skill.HEALTH, Skill.REGENERATION, Skill.RESISTANCE, Skill.FIRE, Skill.IMMUNITY, Skill.REVIVAL,
-        Skill.SPEED, Skill.JUMP, Skill.DOLPHIN, Skill.EXCAVATION, Skill.HASTE, Skill.REPAIR,
+        Skill.SPEED, Skill.JUMP, Skill.EXCAVATION, Skill.HASTE, Skill.REPAIR,
         Skill.EXPERIENCE, Skill.CREATION
     };
     private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
@@ -191,6 +191,7 @@ final class SkillScreen extends Screen {
         }
     }
 }
+
 
 
 

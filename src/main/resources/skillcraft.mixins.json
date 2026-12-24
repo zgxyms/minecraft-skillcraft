@@ -15,7 +15,8 @@
     "InstantEffectMixin",
     "AirSupplyMixin",
     "InstantMiningToolMixin",
-    "AttributeLimitMixin"
+    "AttributeLimitMixin",
+    "FluidTravelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -25,6 +26,7 @@
     "DustRenderStateMixin",
     "DustModelResolverMixin",
     "HighHealthHudMixin",
-    "WorldCopyInputMixin"
+    "WorldCopyInputMixin",
+    "LavaVisionMixin"
   ]
 }
