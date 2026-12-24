@@ -74,7 +74,7 @@ final class SkillCommands {
         return Commands.literal(id).executes(context -> {
             var player = EntityArgument.getPlayer(context, "player");
             dust.setLocked(Skillcraft.state(player), ability, lock);
-            if (dust == DustAccess.WORLDLY) Creation.refreshFor(player);
+            Creation.refreshFor(player);
             return complete(context.getSource(), player, ability == DustAccess.WHOLE ? dust.id : dust.id + " " + id, lock);
         });
     }

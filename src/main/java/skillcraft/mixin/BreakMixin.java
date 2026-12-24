@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import skillcraft.Excavation;
+import skillcraft.MiningMode;
 
 @Mixin(ServerPlayerGameMode.class)
 abstract class BreakMixin {
@@ -36,6 +37,6 @@ abstract class BreakMixin {
         target = "Lnet/minecraft/world/level/block/Block;playerDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/item/ItemStack;)V"))
     private void skillcraft$virtualLoot(Block block, Level level, Player player, BlockPos pos, BlockState state,
                                         BlockEntity entity, ItemStack held) {
-        block.playerDestroy(level, player, pos, state, entity, Excavation.lootTool(player, state, held));
+        block.playerDestroy(level, player, pos, state, entity, MiningMode.tool(this.player, Excavation.lootTool(player, state, held)));
     }
 }

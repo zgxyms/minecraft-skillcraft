@@ -12,6 +12,7 @@ public final class SkillState {
     public net.minecraft.world.item.ItemStack pendingCopies = net.minecraft.world.item.ItemStack.EMPTY;
     public long copiesRemaining;
     long lifeBufferReadyAt;
+    int miningMode;
     long pendingRefund;
     int dustLocks;
     int immunityLocks;
@@ -22,7 +23,7 @@ public final class SkillState {
     final ArrayDeque<Creation.DropBatch> worldCopies = new ArrayDeque<>();
 
     record AppliedEffect(net.minecraft.world.effect.MobEffectInstance effect, int amplifier) {}
-    final EnumMap<Skill, AppliedEffect> skillEffects = new EnumMap<>(Skill.class);
+    final java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>, AppliedEffect> skillEffects = new java.util.HashMap<>();
     net.minecraft.world.effect.MobEffectInstance immunityVision;
     private final List<Immunity> immunities = new ArrayList<>();
 
@@ -46,7 +47,7 @@ public final class SkillState {
     }
 
     private final EnumMap<Skill, List<Integer>> payments = new EnumMap<>(Skill.class);
-    private final EnumSet<Skill> disabled = EnumSet.of(Skill.INSTANT_KILL);
+    private final EnumSet<Skill> disabled = EnumSet.of(Skill.INSTANT_KILL, Skill.EXPERIENCE, Skill.CREATION);
 
     private List<Integer> ledger(Skill skill) {
         return payments.computeIfAbsent(skill, key -> new ArrayList<>());
@@ -104,15 +105,18 @@ public final class SkillState {
     }
 
     public int change(Skill skill, int operation, int balance, int multiplier, boolean free) {
+        return change(skill, operation, balance, level -> (long) level * multiplier, free);
+    }
+
+    int change(Skill skill, int operation, int balance, java.util.function.IntToLongFunction price, boolean free) {
         if (locked(skill)) return 0;
-        if (free) multiplier = 0;
         List<Integer> costs = ledger(skill);
         int delta = 0;
         if (operation == 0 || operation == 1) {
             while (costs.size() < maxLevel(skill)) {
-                long price = (costs.size() + 1L) * multiplier;
-                if (balance + delta < price) break;
-                int cost = (int) price;
+                long next = free ? 0 : price.applyAsLong(costs.size() + 1);
+                if (balance + delta < next) break;
+                int cost = (int) next;
                 costs.add(cost);
                 delta -= cost;
                 if (operation == 0) break;
@@ -138,14 +142,23 @@ public final class SkillState {
     }
 
     public int changeTo(Skill skill, int target, int balance, int multiplier, boolean free) {
+        return changeTo(skill, target, balance, level -> (long) level * multiplier, free);
+    }
+
+    int changeTo(Skill skill, int target, int balance, java.util.function.IntToLongFunction price, boolean free) {
         if (locked(skill) || target < 0 || target > maxLevel(skill)) return 0;
-        if (free) multiplier = 0;
         List<Integer> costs = ledger(skill);
         int current = costs.size();
         if (target > current) {
-            long charge = upgradeCost(current, target, multiplier);
-            if (charge > balance) return 0;
-            for (int level = current + 1; level <= target; level++) costs.add(level * multiplier);
+            long charge = 0;
+            List<Integer> additions = new ArrayList<>();
+            for (int level = current + 1; level <= target; level++) {
+                long next = free ? 0 : price.applyAsLong(level);
+                charge += next;
+                if (charge > balance) return 0;
+                additions.add((int) next);
+            }
+            costs.addAll(additions);
             return -(int) charge;
         }
 
@@ -182,6 +195,7 @@ public final class SkillState {
                 entry.putLong("remaining", batch.remaining());
             }
         }
+        data.putInt("mining_mode", miningMode);
         data.putLong("life_buffer_ready_at", lifeBufferReadyAt);
         data.putLong("pending_refund", pendingRefund);
         data.putInt("dust_locks", dustLocks);
@@ -198,6 +212,7 @@ public final class SkillState {
 
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
+        miningMode = Math.clamp(data.getIntOr("mining_mode", 0), 0, 2);
         lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
         freeUpgradeAccess = Math.clamp(data.getIntOr("free_upgrade_access", 0), -1, 1);
         freeUpgradesEnabled = freeUpgradeAccess != -1 && data.getBooleanOr("free_upgrades_enabled", false);
@@ -221,12 +236,16 @@ public final class SkillState {
         disabled.clear();
         for (Skill skill : Skill.values()) {
             int[] costs = data.getIntArray(skill.id()).orElseGet(() -> new int[0]);
+            if (skill == Skill.RESISTANCE) {
+                int[] regeneration = data.getIntArray("regeneration").orElseGet(() -> new int[0]);
+                if (regeneration.length > costs.length) costs = regeneration;
+            }
             int restriction = data.getIntOr(skill.id() + "_restriction", 0);
             if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
             for (int i = 0; i < Math.min(costs.length, maxLevel(skill)); i++) {
                 ledger(skill).add(Math.max(0, costs[i]));
             }
-            if (!data.getBooleanOr(skill.id() + "_enabled", skill != Skill.INSTANT_KILL)) disabled.add(skill);
+            if (!data.getBooleanOr(skill.id() + "_enabled", skill != Skill.INSTANT_KILL && skill != Skill.EXPERIENCE && skill != Skill.CREATION)) disabled.add(skill);
         }
         int[] choices = data.getIntArray("immunity_choices").orElseGet(() -> new int[0]);
         for (int id : choices) {
@@ -238,6 +257,7 @@ public final class SkillState {
     }
 
     public void copyFrom(SkillState old) {
+        miningMode = old.miningMode;
         lifeBufferReadyAt = old.lifeBufferReadyAt;
         pendingRefund = old.pendingRefund;
         dustLocks = old.dustLocks;

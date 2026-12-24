@@ -10,8 +10,10 @@ public final class SkillPackets {
 
     public record Action(int skill, int operation) implements CustomPacketPayload {
         public static final int RESTORE_HEALTH = 10;
-        public static final int RESTORE_HEALTH_COST = 10;
-        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v6"));
+        public static final int HOOK_FIRE = 11;
+        public static final int HOOK_CANCEL = 12;
+        public static final int MINING_MODE = 13;
+        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v8"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
             (buffer, action) -> {
                 buffer.writeVarInt(action.skill);
@@ -26,7 +28,7 @@ public final class SkillPackets {
     }
 
     public record Target(int skill, int level) implements CustomPacketPayload {
-        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v6"));
+        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v8"));
         public static final StreamCodec<FriendlyByteBuf, Target> CODEC = StreamCodec.of(
             (buffer, target) -> {
                 buffer.writeVarInt(target.skill);
@@ -87,8 +89,9 @@ public final class SkillPackets {
                            int[] maxima, int[] multipliers, boolean[] locked, int immunities, int immunityLocks,
                            boolean freeEligible, boolean freeActive, int dustLocks, int dustPrice,
                            double strengthPerLevel, double damageBase, double projectilePerLevel, double healthPerLevel,
-                           int revivalResistanceLevel, int revivalResistanceSeconds) implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v7"));
+                           int revivalResistanceLevel, int revivalResistanceSeconds, int healPrice,
+                           double lifeBase, double hookRange, double hookSpeed, long[] nextPrices) implements CustomPacketPayload {
+        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v8"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
             (buffer, snapshot) -> {
                 buffer.writeVarInt(snapshot.experience);
@@ -105,6 +108,10 @@ public final class SkillPackets {
                 buffer.writeDouble(snapshot.healthPerLevel);
                 buffer.writeVarInt(snapshot.revivalResistanceLevel);
                 buffer.writeVarInt(snapshot.revivalResistanceSeconds);
+                buffer.writeVarInt(snapshot.healPrice);
+                buffer.writeDouble(snapshot.lifeBase);
+                buffer.writeDouble(snapshot.hookRange);
+                buffer.writeDouble(snapshot.hookSpeed);
                 for (Skill skill : Skill.values()) {
                     int index = skill.ordinal();
                     buffer.writeVarInt(snapshot.levels[index]);
@@ -112,6 +119,7 @@ public final class SkillPackets {
                     buffer.writeVarInt(snapshot.maxima[index]);
                     buffer.writeVarInt(snapshot.multipliers[index]);
                     buffer.writeBoolean(snapshot.locked[index]);
+                    buffer.writeVarLong(snapshot.nextPrices[index]);
                 }
             },
             buffer -> {
@@ -129,11 +137,16 @@ public final class SkillPackets {
                 double health = buffer.readDouble();
                 int reviveLevel = buffer.readVarInt();
                 int reviveSeconds = buffer.readVarInt();
+                int healPrice = buffer.readVarInt();
+                double lifeBase = buffer.readDouble();
+                double hookRange = buffer.readDouble();
+                double hookSpeed = buffer.readDouble();
                 int[] levels = new int[Skill.values().length];
                 boolean[] enabled = new boolean[levels.length];
                 int[] maxima = new int[levels.length];
                 int[] multipliers = new int[levels.length];
                 boolean[] locked = new boolean[levels.length];
+                long[] nextPrices = new long[levels.length];
                 for (Skill skill : Skill.values()) {
                     int index = skill.ordinal();
                     levels[index] = buffer.readVarInt();
@@ -141,10 +154,11 @@ public final class SkillPackets {
                     maxima[index] = buffer.readVarInt();
                     multipliers[index] = buffer.readVarInt();
                     locked[index] = buffer.readBoolean();
+                    nextPrices[index] = buffer.readVarLong();
                 }
                 return new Snapshot(experience, multiplier, levels, enabled, maxima, multipliers, locked,
                     immunities, immunityLocks, freeEligible, freeActive, dustLocks, dustPrice,
-                    strength, damage, projectile, health, reviveLevel, reviveSeconds);
+                    strength, damage, projectile, health, reviveLevel, reviveSeconds, healPrice, lifeBase, hookRange, hookSpeed, nextPrices);
             });
 
         @Override

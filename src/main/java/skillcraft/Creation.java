@@ -41,7 +41,8 @@ public final class Creation {
             if (previous != state.copiesRemaining && player.containerMenu instanceof AbstractCraftingMenu menu) refresh(menu);
         }
         tickWorldDrops(player, state);
-        if (canCopy(player) && state.copiesRemaining > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) {
+        if (canCopy(player) && state.copiesRemaining > 0 && player.containerMenu instanceof AbstractCraftingMenu menu
+                && erasureCatalyst(menu, player) == null) {
             long shown = menu.getResultSlot().getItem().getOrDefault(previewCount, 0L);
             if (shown != state.copiesRemaining) refresh(menu);
         }
@@ -88,7 +89,34 @@ public final class Creation {
         return 1L << (Skillcraft.state(player).active(Skill.CREATION) + 1);
     }
 
+    public static Slot erasureCatalyst(AbstractCraftingMenu menu, ServerPlayer player) {
+        if (player.isSpectator() || !DustAccess.OTHERWORLDLY.allowed(player, DustAccess.ACTION)) return null;
+        var slots = menu.getInputGridSlots();
+        int width = menu.getGridWidth();
+        for (int column = 0; column < width; column++) {
+            for (int index = column; index < slots.size(); index += width) {
+                var slot = slots.get(index);
+                if (slot.getItem().is(forgottenDust)) return slot;
+            }
+        }
+        return null;
+    }
+
+    public static boolean eraseGrid(AbstractCraftingMenu menu, ServerPlayer player) {
+        var catalyst = erasureCatalyst(menu, player);
+        if (catalyst == null) return false;
+        if (menu.getCarried().isEmpty()) {
+            ItemStack remainder = catalyst.getItem().copyWithCount(catalyst.getItem().getCount() - 1);
+            for (var slot : menu.getInputGridSlots()) slot.set(ItemStack.EMPTY);
+            menu.setCarried(remainder);
+            refresh(menu);
+        }
+        return true;
+    }
+
     public static ItemStack preview(AbstractCraftingMenu menu, ServerPlayer player) {
+        var erasure = erasureCatalyst(menu, player);
+        if (erasure != null) return erasure.getItem().copyWithCount(erasure.getItem().getCount() - 1);
         if (!canCopy(player)) return ItemStack.EMPTY;
         SkillState state = Skillcraft.state(player);
         if (state.copiesRemaining > 0) return mark(state.pendingCopies, state.copiesRemaining);

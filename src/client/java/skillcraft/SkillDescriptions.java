@@ -12,9 +12,8 @@ final class SkillDescriptions {
             case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";
             case JUMP -> effect("对应等级的跳跃提升，提高跳跃高度。", active);
             case SPEED -> effect("对应等级的速度，提高移动速度。", active);
-            case REGENERATION -> effect("对应等级的生命恢复，持续回复生命值。", active);
             case HASTE -> effect("对应等级的匆忙，提高挖掘和攻击速度。", active);
-            case RESISTANCE -> effect("对应等级的抗性提升，减免适用伤害。", active);
+            case RESISTANCE -> effect("同时获得对应等级的生命恢复和抗性提升。", active);
             case LOOTING -> "击杀时计入抢夺等级，空手也生效。附魔结算取技能与装备等级的乘积和加和中较大的一个。当前技能加成：" + active + " 级。";
             case FORTUNE -> "挖掘时计入时运等级，空手也可参与结算。附魔结算取乘积与加和中的较大值，仍须满足原版掉落条件。当前技能加成：" + active + " 级。";
             case INSTANT_KILL -> "主手攻击或自己的发射物命中时尝试秒杀目标，包括创造模式玩家。成功触发消耗 1 级；跳过生命缓冲，目标仍可用复活保命。当前剩余：" + active + " 次。";
@@ -28,6 +27,10 @@ final class SkillDescriptions {
             case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。当前生效：" + active + " 级。";
             case REPAIR -> "每秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前：" + active + "%。";
             case IMMUNITY -> "每级增加一个可选名额，在免疫设置中增选或取消。当前已选 " + selected + " 项。降级撤销最近一次选择。";
+            case LIFE_MULTIPLIER -> "将最大生命值乘以 " + data.lifeBase() + " 的生效等级次方。";
+            case GRAPPLE -> "用独立键位发射或收回钩爪。当前射程 " + (active * data.hookRange())
+                + " 米，牵引速度 " + (active * data.hookSpeed()) + " 米/秒。";
+            case SMELT_SILK -> "用快捷键在无效果、自动熔炼和精准采集之间切换。";
             case CREATION -> "用浮世之尘合成或 Shift＋右键复制。以单件物品为基数并保留数据。当前产出：×" + (1L << (active + 1)) + "。";
         };
     }

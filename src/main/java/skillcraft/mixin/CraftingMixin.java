@@ -21,7 +21,7 @@ abstract class CraftingMixin {
             CraftingContainer grid, ResultContainer result, RecipeHolder<CraftingRecipe> recipe, CallbackInfo ci) {
         if (!(player instanceof ServerPlayer serverPlayer) || !(menu instanceof AbstractCraftingMenu crafting)) return;
         ItemStack preview = Creation.preview(crafting, serverPlayer);
-        if (preview.isEmpty()) return;
+        if (preview.isEmpty() && Creation.erasureCatalyst(crafting, serverPlayer) == null) return;
         result.setItem(0, preview);
         menu.setRemoteSlot(0, preview);
         serverPlayer.connection.send(new ClientboundContainerSetSlotPacket(menu.containerId, menu.incrementStateId(), 0, preview));

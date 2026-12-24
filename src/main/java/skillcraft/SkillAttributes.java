@@ -11,6 +11,8 @@ public final class SkillAttributes {
     public static final Identifier STRENGTH = Identifier.fromNamespaceAndPath("skillcraft", "strength");
     public static final Identifier HEALTH = Identifier.fromNamespaceAndPath("skillcraft", "health");
 
+    public static final Identifier LIFE_MULTIPLIER = Identifier.fromNamespaceAndPath("skillcraft", "life_multiplier");
+
     private static final Identifier KNOCKBACK = Identifier.fromNamespaceAndPath("skillcraft", "knockback_immunity");
     private static final Identifier EXPLOSION_KNOCKBACK = Identifier.fromNamespaceAndPath("skillcraft", "explosion_knockback_immunity");
 
@@ -20,6 +22,8 @@ public final class SkillAttributes {
         var skills = Skillcraft.state(player);
         set(player, Attributes.ATTACK_DAMAGE, STRENGTH, skills.active(Skill.STRENGTH) * Skillcraft.config().strengthPerLevel());
         set(player, Attributes.MAX_HEALTH, HEALTH, skills.active(Skill.HEALTH) * Skillcraft.config().healthPerLevel());
+        double multiplier = Math.min(Float.MAX_VALUE, Math.pow(Skillcraft.config().lifeBase(), skills.active(Skill.LIFE_MULTIPLIER)));
+        set(player, Attributes.MAX_HEALTH, LIFE_MULTIPLIER, multiplier - 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }
 
@@ -30,13 +34,18 @@ public final class SkillAttributes {
     }
 
     private static void set(ServerPlayer player, Holder<Attribute> type, Identifier id, double amount) {
+        set(player, type, id, amount, AttributeModifier.Operation.ADD_VALUE);
+    }
+
+    private static void set(ServerPlayer player, Holder<Attribute> type, Identifier id, double amount,
+                            AttributeModifier.Operation operation) {
         var attribute = player.getAttribute(type);
         if (attribute == null) return;
         var old = attribute.getModifier(id);
         if (amount == 0) {
             if (old != null) attribute.removeModifier(id);
         } else if (old == null || old.amount() != amount) {
-            attribute.addOrUpdateTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
+            attribute.addOrUpdateTransientModifier(new AttributeModifier(id, amount, operation));
         }
     }
 }

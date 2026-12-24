@@ -12,11 +12,21 @@ import net.minecraft.resources.Identifier;
 public final class SkillClient implements ClientModInitializer {
     static SkillPackets.Snapshot snapshot;
     static KeyMapping menu;
+    private KeyMapping fireHook;
+    private KeyMapping cancelHook;
+    private KeyMapping miningMode;
 
     @Override
     public void onInitializeClient() {
         menu = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skillcraft.menu",
             InputConstants.KEY_Y, KeyMapping.Category.register(Identifier.fromNamespaceAndPath("skillcraft", "skills"))));
+        var category = menu.getCategory();
+        fireHook = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skillcraft.hook_fire",
+            InputConstants.KEY_G, category));
+        cancelHook = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skillcraft.hook_cancel",
+            InputConstants.KEY_H, category));
+        miningMode = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.skillcraft.mining_mode",
+            InputConstants.KEY_J, category));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.Snapshot.TYPE, (packet, context) -> {
             snapshot = packet;
             DustAccess.clientLocks = packet.dustLocks();
@@ -36,6 +46,9 @@ public final class SkillClient implements ClientModInitializer {
             Immunity.clientMask = 0;
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (fireHook.consumeClick()) send(0, SkillPackets.Action.HOOK_FIRE);
+            while (cancelHook.consumeClick()) send(0, SkillPackets.Action.HOOK_CANCEL);
+            while (miningMode.consumeClick()) send(0, SkillPackets.Action.MINING_MODE);
             while (menu.consumeClick()) {
                 if (client.player != null && client.gui.screen() == null
                         && ClientPlayNetworking.canSend(SkillPackets.Action.TYPE)) {

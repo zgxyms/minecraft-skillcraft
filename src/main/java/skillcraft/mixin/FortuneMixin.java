@@ -13,6 +13,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import skillcraft.MiningMode;
 import skillcraft.Skill;
 import skillcraft.Skillcraft;
 
@@ -25,6 +26,7 @@ abstract class FortuneMixin {
         int vanilla = EnchantmentHelper.getItemEnchantmentLevel(enchantment, tool);
         if (enchantment.is(Enchantments.FORTUNE)
                 && context.getOptionalParameter(LootContextParams.THIS_ENTITY) instanceof ServerPlayer player) {
+            if (MiningMode.active(player) == 2) return 0;
             return Skillcraft.combineEnchantment(Skillcraft.state(player).active(Skill.FORTUNE), vanilla);
         }
         return vanilla;

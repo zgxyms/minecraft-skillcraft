@@ -53,9 +53,11 @@ public final class Skillcraft implements ModInitializer {
             (target, context) -> setTarget(context.player(), target));
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.CopyItem.TYPE,
             (request, context) -> WorldCopy.droppedItem(context.player(), request));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> Grapple.remove(handler.getPlayer()));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            Grapple.tick(server);
             boolean repairTick = server.getTickCount() % 20 == 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.isAlive()) {
@@ -106,11 +108,32 @@ public final class Skillcraft implements ModInitializer {
             int balance = Experience.balance(player);
             if (player.isAlive() && !player.isSpectator()
                     && player.getHealth() < player.getMaxHealth()
-                    && balance >= SkillPackets.Action.RESTORE_HEALTH_COST) {
-                Experience.setBalance(player, balance - SkillPackets.Action.RESTORE_HEALTH_COST);
+                    && balance >= config.healPrice()) {
+                Experience.setBalance(player, balance - config.healPrice());
                 player.setHealth(player.getMaxHealth());
             }
             sync(player);
+            return;
+        }
+        if (action.operation() == SkillPackets.Action.HOOK_FIRE) {
+            Grapple.fire(player);
+            return;
+        }
+        if (action.operation() == SkillPackets.Action.HOOK_CANCEL) {
+            Grapple.cancel(player);
+            return;
+        }
+        if (action.operation() == SkillPackets.Action.MINING_MODE) {
+            var state = state(player);
+            if (player.isAlive() && !player.isSpectator() && state.active(Skill.SMELT_SILK) > 0) {
+                state.miningMode = (state.miningMode + 1) % 3;
+                player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
+                    "熔炼/精准：" + switch (state.miningMode) {
+                        case 1 -> "熔炼";
+                        case 2 -> "精准";
+                        default -> "无效果";
+                    }));
+            }
             return;
         }
         if (action.operation() == 5) {
@@ -137,7 +160,7 @@ public final class Skillcraft implements ModInitializer {
             state.toggle(skill);
         } else {
             int balance = Experience.balance(player);
-            int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier(skill), FreeUpgrades.active(player));
+            int delta = state.change(skill, action.operation(), balance, level -> config.price(skill, level), FreeUpgrades.active(player));
             if (delta != 0) Experience.setBalance(player, balance + delta);
         }
         refreshSkill(player, skill);
@@ -148,7 +171,7 @@ public final class Skillcraft implements ModInitializer {
         if (!player.isAlive() || packet.skill() < 0 || packet.skill() >= SKILLS.length) return;
         Skill skill = SKILLS[packet.skill()];
         int balance = Experience.balance(player);
-        int delta = state(player).changeTo(skill, packet.level(), balance, config.upgradeMultiplier(skill), FreeUpgrades.active(player));
+        int delta = state(player).changeTo(skill, packet.level(), balance, level -> config.price(skill, level), FreeUpgrades.active(player));
         if (delta != 0) Experience.setBalance(player, balance + delta);
         refreshSkill(player, skill);
         sync(player);
@@ -169,7 +192,7 @@ public final class Skillcraft implements ModInitializer {
         if (skill == Skill.IMMUNITY) Immunity.tick(player);
         if (skill.effect != null) updateEffects(player);
         if (skill == Skill.CREATION) Creation.refreshFor(player);
-        if (skill == Skill.STRENGTH || skill == Skill.HEALTH) SkillAttributes.apply(player);
+        if (skill == Skill.STRENGTH || skill == Skill.HEALTH || skill == Skill.LIFE_MULTIPLIER) SkillAttributes.apply(player);
     }
 
     public static void sync(ServerPlayer player) {
@@ -180,6 +203,7 @@ public final class Skillcraft implements ModInitializer {
         boolean[] locked = new boolean[SKILLS.length];
         int[] maxima = new int[SKILLS.length];
         int[] multipliers = new int[SKILLS.length];
+        long[] nextPrices = new long[SKILLS.length];
         boolean free = FreeUpgrades.active(player);
         for (Skill skill : SKILLS) {
             levels[skill.ordinal()] = state.level(skill);
@@ -187,39 +211,41 @@ public final class Skillcraft implements ModInitializer {
             locked[skill.ordinal()] = state.locked(skill);
             maxima[skill.ordinal()] = state.maxLevel(skill);
             multipliers[skill.ordinal()] = free ? 0 : config.upgradeMultiplier(skill);
+            if (!free && levels[skill.ordinal()] < maxima[skill.ordinal()])
+                nextPrices[skill.ordinal()] = config.price(skill, levels[skill.ordinal()] + 1);
         }
         ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player),
             free ? 0 : config.upgradeMultiplier(), levels, enabled, maxima, multipliers, locked,
             state.immunityMask(), state.immunityLocks, FreeUpgrades.eligible(player), free,
             state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
-            config.revivalResistanceSeconds()));
+            config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), config.hookRange(), config.hookSpeed(), nextPrices));
     }
 
     private static void updateEffects(ServerPlayer player) {
-        SkillState state = state(player);
         for (Skill skill : SKILLS) {
-            if (skill.effect == null) continue;
-            int level = state.active(skill);
-            var current = player.getEffect(skill.effect);
-            var applied = state.skillEffects.get(skill);
-            if (current != null && applied != null && current == applied.effect()
-                    && current.getAmplifier() == applied.amplifier()
-                    && (state.locked(skill) || (state.enabled(skill) && current.getAmplifier() >= level)) && current.isAmbient()
-                    && !current.isVisible() && !current.showIcon() && current.getDuration() <= 60) {
-                player.removeEffect(skill.effect);
-                state.skillEffects.remove(skill);
-                current = null;
-            }
-            if (level == 0) continue;
-            int duration = 60;
-            int refresh = 10;
-            if (current == null || current.getAmplifier() < level - 1
-                    || (current.getAmplifier() == level - 1 && !current.isInfiniteDuration()
-                        && current.getDuration() <= refresh)) {
-                if (player.addEffect(new MobEffectInstance(skill.effect, duration, level - 1, true, false, false))) {
-                    state.skillEffects.put(skill, new SkillState.AppliedEffect(player.getEffect(skill.effect), level - 1));
-                }
+            if (skill.effect != null) refreshEffect(player, skill, skill.effect);
+        }
+        refreshEffect(player, Skill.RESISTANCE, MobEffects.REGENERATION);
+    }
+
+    private static void refreshEffect(ServerPlayer player, Skill skill,
+            net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
+        var state = state(player);
+        int level = state.active(skill);
+        var current = player.getEffect(effect);
+        var applied = state.skillEffects.get(effect);
+        if (current != null && applied != null && current == applied.effect()
+                && current.getAmplifier() == applied.amplifier() && current.getAmplifier() >= level
+                && current.isAmbient() && !current.isVisible() && !current.showIcon() && current.getDuration() <= 60) {
+            player.removeEffect(effect);
+            state.skillEffects.remove(effect);
+            current = null;
+        }
+        if (level > 0 && (current == null || current.getAmplifier() < level - 1
+                || (current.getAmplifier() == level - 1 && !current.isInfiniteDuration() && current.getDuration() <= 10))) {
+            if (player.addEffect(new MobEffectInstance(effect, 60, level - 1, true, false, false))) {
+                state.skillEffects.put(effect, new SkillState.AppliedEffect(player.getEffect(effect), level - 1));
             }
         }
     }

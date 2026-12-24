@@ -16,9 +16,9 @@ final class SkillScreen extends Screen {
     private static final Identifier ICON = Identifier.fromNamespaceAndPath("skillcraft", "textures/gui/mod_icon.png");
     private static final Skill[] SKILLS = {
         Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.IMMUNITY,
-        Skill.HEALTH, Skill.REGENERATION, Skill.RESISTANCE, Skill.LIFE_BUFFER, Skill.REVIVAL,
+        Skill.HEALTH, Skill.LIFE_MULTIPLIER, Skill.RESISTANCE, Skill.LIFE_BUFFER, Skill.REVIVAL,
         Skill.SPEED, Skill.JUMP, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
-        Skill.EXCAVATION, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING, Skill.CREATION
+        Skill.EXCAVATION, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING, Skill.CREATION, Skill.GRAPPLE, Skill.SMELT_SILK
     };
     private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
     private Button dust;
@@ -41,6 +41,9 @@ final class SkillScreen extends Screen {
             .bounds(62, 6, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal("免疫设置"), clicked -> openImmunity())
             .bounds(width - 61, 6, 55, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("键位设置"), clicked ->
+            minecraft.gui.setScreen(new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)))
+            .bounds(width - 120, 6, 55, 20).build());
         int columns = 5;
         int rows = Math.max(1, (height - 86) / 31);
         int pageSize = columns * rows;
@@ -104,7 +107,7 @@ final class SkillScreen extends Screen {
             button.setLevel(level, max, data.enabled()[id]);
             String status = locked ? "管理员已锁定" : data.enabled()[id] ? "已启用" : "已停用";
             String cost = locked ? "禁止升降级" : level >= max ? "已达等级上限"
-                : "升一级需要 " + ((level + 1L) * data.multipliers()[id]) + " 点经验";
+                : "升一级需要 " + data.nextPrices()[id] + " 点经验";
             String description = SkillDescriptions.skill(skill, data.enabled()[id] ? level : 0,
                 Integer.bitCount(data.immunities()), data);
             button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(

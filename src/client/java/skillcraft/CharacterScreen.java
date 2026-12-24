@@ -35,8 +35,7 @@ final class CharacterScreen extends Screen {
         healButton = addRenderableWidget(Button.builder(Component.literal("回血"),
                 clicked -> SkillClient.send(0, SkillPackets.Action.RESTORE_HEALTH))
             .bounds(right - HEAL_BUTTON_WIDTH, panelTop() + 19, HEAL_BUTTON_WIDTH, 14)
-            .tooltip(Tooltip.create(Component.literal(
-                "消耗 " + SkillPackets.Action.RESTORE_HEALTH_COST + " 点经验，恢复全部生命值"))).build());
+            .build());
         SkillClient.send(0, 5);
         updateHealButton();
     }
@@ -50,9 +49,11 @@ final class CharacterScreen extends Screen {
     private void updateHealButton() {
         var player = minecraft.player;
         var snapshot = SkillClient.snapshot;
+        if (snapshot != null) healButton.setTooltip(Tooltip.create(Component.literal(
+            "消耗 " + snapshot.healPrice() + " 点经验，恢复全部生命值")));
         healButton.active = player != null && player.isAlive() && !player.isSpectator()
             && player.getHealth() < player.getMaxHealth()
-            && snapshot != null && snapshot.experience() >= SkillPackets.Action.RESTORE_HEALTH_COST;
+            && snapshot != null && snapshot.experience() >= snapshot.healPrice();
     }
 
     private int panelWidth() {

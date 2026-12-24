@@ -20,10 +20,15 @@ abstract class AttributeLimitMixin {
         var id = type.equals(Attributes.MAX_HEALTH) ? SkillAttributes.HEALTH
             : type.equals(Attributes.ATTACK_DAMAGE) ? SkillAttributes.STRENGTH : null;
         var contribution = id == null ? null : instance.getModifier(id);
+        var life = type.equals(Attributes.MAX_HEALTH) ? instance.getModifier(SkillAttributes.LIFE_MULTIPLIER) : null;
+        double factor = life == null ? 1 : 1 + life.amount();
+        double base = value / factor;
         if (attribute instanceof RangedAttribute range && contribution != null
-                && contribution.amount() > 0 && value > range.getMaxValue()) {
-            return Math.min(value, range.getMaxValue() + contribution.amount());
+                && contribution.amount() > 0 && base > range.getMaxValue()) {
+            base = Math.min(base, range.getMaxValue() + contribution.amount());
+        } else {
+            base = attribute.sanitizeValue(base);
         }
-        return attribute.sanitizeValue(value);
+        return Math.min(Float.MAX_VALUE, base * factor);
     }
 }

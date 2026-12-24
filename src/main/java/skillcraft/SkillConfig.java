@@ -13,9 +13,11 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    int bufferThresholdPercent, int dustPrice, double strengthPerLevel,
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
-                   Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers) {
+                   Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
+                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase,
+                   double hookRange, double hookSpeed) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
-        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING};
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.GRAPPLE};
 
     int maxLevel(Skill skill) {
         return maxLevels.getOrDefault(skill, skill.max);
@@ -23,6 +25,10 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
 
     int upgradeMultiplier(Skill skill) {
         return upgradeMultiplier * upgradeMultipliers.get(skill);
+    }
+
+    long price(Skill skill, int level) {
+        return prices.get(skill).cost(level, upgradeMultiplier(skill));
     }
 
     static SkillConfig load() {
@@ -40,27 +46,43 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             int drops = settings.integer("copyDropLimit", 6400, Integer.MAX_VALUE, "单次复制掉落上限（件）");
             int cooldown = settings.integer("lifeBufferCooldownSeconds", 180, Integer.MAX_VALUE, "生命缓冲冷却（秒）");
             int threshold = settings.integer("lifeBufferThresholdPercent", 10, 100, "生命缓冲触发血量门槛（%）");
-            int price = settings.integer("dustExperienceCost", 1, Integer.MAX_VALUE, "两种尘共用的单个兑换经验");
+            int price = settings.integer("dustExperienceCost", 100, Integer.MAX_VALUE, "两种尘共用的单个兑换经验");
             double strength = settings.decimal("strengthPerLevel", 3, 0, 1_000_000, "力量每级增加的攻击力");
-            double damage = settings.decimal("damageMultiplierBase", 10, 1, 1_000_000, "伤害倍率的底数");
+            double damage = settings.decimal("damageMultiplierBase", 2, 1, 1_000_000, "伤害倍率的底数");
             double projectile = settings.decimal("projectilePowerPerLevel", 3, 0, 1_000_000, "投射强击每级增加的伤害");
             double health = settings.decimal("healthPerLevel", 10, 0, 1_000_000, "生命健康每级增加的生命值");
             int resistance = settings.integer("revivalResistanceLevel", 1, 256, "复活后抗性提升的等级（0 为关闭）");
             int seconds = settings.integer("revivalResistanceSeconds", 180, Integer.MAX_VALUE / 20,
                 "复活后抗性提升的时长（秒，0 为关闭）");
+            int healPrice = settings.integer("healExperienceCost", 10, Integer.MAX_VALUE, "人物属性卡回血经验费用");
+            double lifeBase = settings.decimal("lifeMultiplierBase", 2, 1, 1_000_000, "生命倍率底数");
+            double hookRange = settings.decimal("grappleBaseRange", 32, 1, 1024, "飞檐走壁一级射程（米）");
+            double hookSpeed = settings.decimal("grappleBaseSpeed", 8, 1, 1024, "飞檐走壁一级牵引速度（米每秒）");
             var maxLevels = new EnumMap<Skill, Integer>(Skill.class);
             for (Skill skill : CONFIGURABLE_MAX) {
                 maxLevels.put(skill, settings.integer("skill." + skill.id() + ".maxLevel", skill.max, 100_000,
                     skill.title + "的最大等级（调低上限不退款）"));
             }
             var multipliers = new EnumMap<Skill, Integer>(Skill.class);
+            var prices = new EnumMap<Skill, UpgradePrice>(Skill.class);
             for (Skill skill : Skill.values()) {
+                int multiplier = switch (skill) {
+                    case DAMAGE, LIFE_MULTIPLIER, CREATION, EXPERIENCE -> 10;
+                    default -> 1;
+                };
+                String prefix = "skill." + skill.id() + ".";
+                int mode = settings.integer(prefix + "costMode", 2, 3, skill.title + "计费方式（1 固定、2 递增、3 倍增）");
+                var first = settings.amount(prefix + "baseCost", 10, 0, skill.title + "固定费用或一级基础费用");
+                var step = settings.amount(prefix + "costIncrease", 1, 0, skill.title + "每级增加的基础费用");
+                var factor = settings.amount(prefix + "costFactor", 2, 0, skill.title + "每级基础费用的倍增系数");
+                prices.put(skill, new UpgradePrice(mode, first, step, factor));
                 multipliers.put(skill, settings.integer("skill." + skill.id() + ".upgradeExperienceMultiplier",
-                    1, 1024, skill.title + "的独立升级经验倍率（与全局倍率相乘）"));
+                    multiplier, 1024, skill.title + "的独立升级经验倍率（与全局倍率相乘）"));
             }
             settings.appendComments(path);
             return new SkillConfig(upgrade, drops, cooldown, threshold, price, strength, damage, projectile,
-                health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers));
+                health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
+                Map.copyOf(prices), healPrice, lifeBase, hookRange, hookSpeed);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
@@ -91,6 +113,18 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
             } catch (NumberFormatException ignored) {}
             Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
             return fallback;
+        }
+
+        java.math.BigDecimal amount(String key, int fallback, int min, String description) {
+            decimal(key, fallback, min, 1_000_000, description);
+            try {
+                String raw = values.getProperty(key, Integer.toString(fallback)).trim();
+                if (!raw.matches("\\+?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)")) return java.math.BigDecimal.valueOf(fallback);
+                var value = new java.math.BigDecimal(raw);
+                if (value.compareTo(java.math.BigDecimal.valueOf(min)) >= 0
+                        && value.compareTo(java.math.BigDecimal.valueOf(1_000_000)) <= 0) return value;
+            } catch (NumberFormatException ignored) {}
+            return java.math.BigDecimal.valueOf(fallback);
         }
 
         void appendComments(java.nio.file.Path path) throws IOException {
