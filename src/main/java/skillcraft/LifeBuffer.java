@@ -16,6 +16,7 @@ public final class LifeBuffer {
         long now = player.level().getServer().overworld().getGameTime();
         if (now < skill.lifeBufferReadyAt) return resultingHealth;
         skill.lifeBufferReadyAt = now + (long) config.bufferCooldownSeconds() * 20;
-        return max * level / 100f;
+        return (float) Math.min(max, Math.ceil((double) max * level / 100));
     }
 }
+

@@ -9,7 +9,7 @@ public final class SkillPackets {
     private SkillPackets() {}
 
     public record Action(int skill, int operation) implements CustomPacketPayload {
-        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v4"));
+        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v6"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
             (buffer, action) -> {
                 buffer.writeVarInt(action.skill);
@@ -24,7 +24,7 @@ public final class SkillPackets {
     }
 
     public record Target(int skill, int level) implements CustomPacketPayload {
-        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v4"));
+        public static final Type<Target> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "target_level_v6"));
         public static final StreamCodec<FriendlyByteBuf, Target> CODEC = StreamCodec.of(
             (buffer, target) -> {
                 buffer.writeVarInt(target.skill);
@@ -69,7 +69,7 @@ public final class SkillPackets {
     public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled, int immunities,
                            boolean freeEligible, boolean freeActive)
             implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v5"));
+        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v6"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
             (buffer, snapshot) -> {
                 buffer.writeVarInt(snapshot.experience);
@@ -103,6 +103,7 @@ public final class SkillPackets {
         }
     }
 }
+
 
 
 

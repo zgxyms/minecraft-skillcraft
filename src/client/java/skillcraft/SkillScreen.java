@@ -15,11 +15,10 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 final class SkillScreen extends Screen {
     private static final Identifier ICON = Identifier.fromNamespaceAndPath("skillcraft", "textures/gui/mod_icon.png");
     private static final Skill[] SKILLS = {
-        Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.LOOTING,
+        Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.IMMUNITY,
         Skill.HEALTH, Skill.REGENERATION, Skill.RESISTANCE, Skill.LIFE_BUFFER, Skill.REVIVAL,
-        Skill.SPEED, Skill.JUMP, Skill.FLIGHT, Skill.FIRE, Skill.IMMUNITY,
-        Skill.EXCAVATION, Skill.HASTE, Skill.FORTUNE, Skill.REPAIR, Skill.EXPERIENCE,
-        Skill.CREATION
+        Skill.SPEED, Skill.JUMP, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
+        Skill.EXCAVATION, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING, Skill.CREATION
     };
     private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
     private InputWithModifiers input;
@@ -204,6 +203,7 @@ final class SkillScreen extends Screen {
         }
     }
 }
+
 
 
 

@@ -81,7 +81,7 @@ final class CharacterScreen extends Screen {
         if (snapshot != null) {
             int damage = Skill.DAMAGE.ordinal();
             int level = snapshot.enabled()[damage] ? snapshot.levels()[damage] : 0;
-            metric(graphics, "最终伤害倍率", level == 0 ? "×1" : "×10^" + level, contentLeft, right, top + 130);
+            metric(graphics, "伤害倍率", level == 0 ? "×1" : "×10^" + level, contentLeft, right, top + 130);
         }
         graphics.centeredText(font, title, width / 2, 11, 0xFFE3F5F3);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -116,3 +116,4 @@ final class CharacterScreen extends Screen {
         graphics.text(font, value, right - font.width(value), y, 0xFFF4F8FF);
     }
 }
+

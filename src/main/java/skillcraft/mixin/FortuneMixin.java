@@ -25,8 +25,9 @@ abstract class FortuneMixin {
         int vanilla = EnchantmentHelper.getItemEnchantmentLevel(enchantment, tool);
         if (enchantment.is(Enchantments.FORTUNE)
                 && context.getOptionalParameter(LootContextParams.THIS_ENTITY) instanceof ServerPlayer player) {
-            return Math.max(vanilla, Skillcraft.state(player).active(Skill.FORTUNE));
+            return Skillcraft.combineEnchantment(Skillcraft.state(player).active(Skill.FORTUNE), vanilla);
         }
         return vanilla;
     }
 }
+

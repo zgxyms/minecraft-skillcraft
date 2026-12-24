@@ -11,31 +11,24 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import skillcraft.Excavation;
 import skillcraft.Immunity;
 import net.minecraft.world.item.ItemStack;
-import skillcraft.Skillcraft;
+
 
 @Mixin(Player.class)
 abstract class PlayerMixin {
     @Inject(method = "hurtServer", at = @At("HEAD"), cancellable = true)
     private void skillcraft$fall(ServerLevel level, DamageSource source, float damage,
                                  CallbackInfoReturnable<Boolean> result) {
-        if ((Object) this instanceof ServerPlayer player && source.is(DamageTypeTags.IS_FALL)
-                && Immunity.FALL.protects(player)) result.setReturnValue(false);
-    }
-
-    @ModifyVariable(method = "actuallyHurt", at = @At("HEAD"), argsOnly = true, index = 3)
-    private float skillcraft$projectileBase(float damage, ServerLevel level, DamageSource source, float original) {
-        return Skillcraft.projectileDamage(damage, source);
-    }
-
-    @ModifyVariable(method = "actuallyHurt", index = 3, at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/player/Player;getCombatTracker()Lnet/minecraft/world/damagesource/CombatTracker;"))
-    private float skillcraft$scale(float damage, ServerLevel level, DamageSource source, float original) {
-        return Skillcraft.scaleDamage(damage, source);
+        if ((Object) this instanceof ServerPlayer player
+                && ((source.is(DamageTypeTags.IS_FALL) && Immunity.FALL.protects(player))
+                    || (source.is(DamageTypeTags.IS_FIRE) && Immunity.FIRE.protects(player))
+                    || (source.is(DamageTypeTags.IS_FREEZING) && Immunity.FREEZING.protects(player)))) {
+            result.setReturnValue(false);
+        }
     }
 
     @org.spongepowered.asm.mixin.injection.ModifyArg(method = "actuallyHurt", at = @At(value = "INVOKE",
@@ -70,6 +63,7 @@ abstract class PlayerMixin {
         return Immunity.AIR_MINING.protects(player) || player.onGround();
     }
 }
+
 
 
 

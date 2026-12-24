@@ -19,7 +19,8 @@ abstract class LootMixin {
     private static void skillcraft$looting(Holder<Enchantment> enchantment, LivingEntity entity,
                                          CallbackInfoReturnable<Integer> result) {
         if (enchantment.is(Enchantments.LOOTING) && entity instanceof ServerPlayer player) {
-            result.setReturnValue(Math.max(result.getReturnValueI(), Skillcraft.state(player).active(Skill.LOOTING)));
+            result.setReturnValue(Skillcraft.combineEnchantment(Skillcraft.state(player).active(Skill.LOOTING), result.getReturnValueI()));
         }
     }
 }
+

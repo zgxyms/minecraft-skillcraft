@@ -72,7 +72,7 @@ public final class Skillcraft implements ModInitializer {
                     || !attacker.isWithinEntityInteractionRange(target, 0)) return InteractionResult.PASS;
 
             if (target instanceof LivingEntity living) {
-                if (living instanceof ServerPlayer victim && preventInstantDeath(victim)) {
+                if (living instanceof ServerPlayer victim && revive(victim)) {
                     state(attacker).consume(Skill.INSTANT_KILL);
                     sync(attacker);
                     return InteractionResult.SUCCESS;
@@ -175,15 +175,6 @@ public final class Skillcraft implements ModInitializer {
         }
     }
 
-    private static boolean preventInstantDeath(ServerPlayer player) {
-        float saved = LifeBuffer.protect(player, 0);
-        if (saved > 0) {
-            player.setHealth(saved);
-            return true;
-        }
-        return revive(player);
-    }
-
     public static boolean revive(ServerPlayer player) {
         SkillState state = state(player);
         if (state.active(Skill.REVIVAL) == 0) return false;
@@ -203,6 +194,10 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 
+    public static int combineEnchantment(int skillLevel, int itemLevel) {
+        return (int) Math.min(Integer.MAX_VALUE, Math.max((long) skillLevel * itemLevel, (long) skillLevel + itemLevel));
+    }
+
     public static float scaleDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && source.getEntity() instanceof ServerPlayer attacker) {
             return (float) Math.min(Float.MAX_VALUE, damage * Math.pow(10, state(attacker).active(Skill.DAMAGE)));
@@ -210,6 +205,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

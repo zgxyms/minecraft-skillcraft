@@ -28,15 +28,8 @@ abstract class LivingMixin {
         }
     }
 
-    @ModifyVariable(method = "actuallyHurt", at = @At("HEAD"), argsOnly = true, index = 3)
-    private float skillcraft$projectileBase(float damage, ServerLevel level, DamageSource source, float original) {
-        return Skillcraft.projectileDamage(damage, source);
-    }
-
-    @ModifyVariable(method = "actuallyHurt", index = 3, at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/LivingEntity;getCombatTracker()Lnet/minecraft/world/damagesource/CombatTracker;"))
-    private float skillcraft$scale(float damage, ServerLevel level, DamageSource source, float original) {
-        return Skillcraft.scaleDamage(damage, source);
+    @ModifyVariable(method = "hurtServer", at = @At("HEAD"), argsOnly = true, index = 3)
+    private float skillcraft$incomingDamage(float damage, ServerLevel level, DamageSource source, float original) {
+        return Skillcraft.scaleDamage(Skillcraft.projectileDamage(damage, source), source);
     }
 }
-

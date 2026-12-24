@@ -30,7 +30,11 @@ public enum Immunity {
     BREATHING("水下呼吸", null),
     NIGHT_VISION("夜视", null),
     LAVA_VISION("岩浆夜视", null),
-    FLUID_FREEDOM("流体无碍", null);
+    FLUID_FREEDOM("流体无碍", null),
+    FIRE("抗火", null),
+    KNOCKBACK("击退", null),
+    EXPLOSION_KNOCKBACK("爆炸击退", null),
+    FREEZING("冻伤", null);
 
     public static final Immunity[] OPTIONS = values();
     public static int clientMask;
@@ -59,6 +63,9 @@ public enum Immunity {
     }
 
     public static void tick(ServerPlayer player) {
+        SkillAttributes.applyImmunities(player);
+        if (FIRE.protects(player)) player.clearFire();
+        if (FREEZING.protects(player)) player.clearFreeze();
         for (Immunity option : OPTIONS) {
             if (option.effect != null && player.hasEffect(option.effect) && option.protects(player)) {
                 player.removeEffect(option.effect);
@@ -83,5 +90,6 @@ public enum Immunity {
         }
     }
 }
+
 
 

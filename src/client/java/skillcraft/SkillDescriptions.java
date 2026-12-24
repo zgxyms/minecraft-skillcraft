@@ -5,22 +5,21 @@ final class SkillDescriptions {
 
     static String skill(Skill skill, int active, int selected) {
         return switch (skill) {
-            case STRENGTH -> "每级固定增加 1 点近战攻击伤害。当前加成：+" + active + "。";
-            case HEALTH -> "每级固定增加 5 点生命上限。当前加成：+" + (5 * active) + "。";
+            case STRENGTH -> "每级固定增加 3 点近战攻击伤害。当前加成：+" + (3 * active) + "。";
+            case HEALTH -> "每级固定增加 10 点生命上限。当前加成：+" + (10 * active) + "。";
             case PROJECTILE_POWER -> "每级给玩家发射的伤害型发射物增加 3 点减免前伤害。当前加成：+" + (3 * active) + "。";
-            case DAMAGE -> "护甲、抗性和吸收结算后，扣血伤害乘以 10 的生效等级次方。当前：×10^" + active + "。";
+            case DAMAGE -> "在护甲、抗性和吸收结算前，伤害乘以 10 的生效等级次方。当前：×10^" + active + "。";
             case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";
             case JUMP -> effect("对应等级的跳跃提升，提高跳跃高度。", active);
             case SPEED -> effect("对应等级的速度，提高移动速度。", active);
             case REGENERATION -> effect("对应等级的生命恢复，持续回复生命值。", active);
             case HASTE -> effect("对应等级的匆忙，提高挖掘和攻击速度。", active);
             case RESISTANCE -> effect("对应等级的抗性提升，减免适用伤害。", active);
-            case FIRE -> effect("给予抗火，免受火焰和岩浆等适用伤害，1 级即生效。", active);
-            case LOOTING -> "击杀时计入抢夺等级，空手也生效。与物品抢夺取较高值。当前技能加成：" + active + " 级。";
-            case FORTUNE -> "挖掘时计入时运等级，空手也可参与结算。方块需满足原版掉落条件。当前技能加成：" + active + " 级。";
-            case INSTANT_KILL -> "主手攻击时尝试秒杀目标，包括创造模式玩家。成功触发消耗 1 级；目标可用生命缓冲或复活保命。当前剩余：" + active + " 次。";
+            case LOOTING -> "击杀时计入抢夺等级，空手也生效。附魔结算取技能与装备等级的乘积和加和中较大的一个。当前技能加成：" + active + " 级。";
+            case FORTUNE -> "挖掘时计入时运等级，空手也可参与结算。附魔结算取乘积与加和中的较大值，仍须满足原版掉落条件。当前技能加成：" + active + " 级。";
+            case INSTANT_KILL -> "主手攻击时尝试秒杀目标，包括创造模式玩家。成功触发消耗 1 级；跳过生命缓冲，目标仍可用复活保命。当前剩余：" + active + " 次。";
             case REVIVAL -> "致命伤害时消耗 1 级，恢复满血并获得 3 分钟抗性提升 I。当前剩余：" + active + " 次。";
-            case LIFE_BUFFER -> "受击前生命值达到配置阈值时，优先于复活抵挡致命伤害，触发后进入冷却。当前保留最大生命值的 " + active + "%。";
+            case LIFE_BUFFER -> "受击前生命值达到配置阈值时，优先于复活抵挡致命伤害，触发后进入冷却，保留血量向上取整。当前保留最大生命值的 " + active + "%。";
             case FLIGHT -> "在空中按住 Shift 滑翔，松开即结束。可用烟花助推。当前速度倍率："
                 + (active == 0 ? "未生效" : "×" + active) + "。";
             case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。当前生效：" + active + " 级。";
@@ -59,6 +58,11 @@ final class SkillDescriptions {
             case NIGHT_VISION -> "持续获得夜视。";
             case LAVA_VISION -> "浸入岩浆时拉远岩浆雾距，更容易看清周围方块和实体。";
             case FLUID_FREEDOM -> "主动横移时减轻流体阻力，保留上浮和下沉控制。";
+            case FIRE -> "免疫火焰类伤害并自动熄灭身上的火。";
+            case KNOCKBACK -> "免除普通击退，攻击伤害照常结算。";
+            case EXPLOSION_KNOCKBACK -> "免除爆炸推飞，爆炸伤害照常结算。";
+            case FREEZING -> "免疫冻结伤害，并清除累积的冻结状态。";
         };
     }
 }
+

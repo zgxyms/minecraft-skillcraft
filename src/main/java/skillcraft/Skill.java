@@ -15,15 +15,14 @@ public enum Skill {
     HASTE(10, MobEffects.HASTE, "匆忙"),
     INSTANT_KILL(1000, null, "秒杀"),
     EXPERIENCE(30, null, "经验倍率"),
-    RESISTANCE(256, MobEffects.RESISTANCE, "抗性提升"),
-    FIRE(256, MobEffects.FIRE_RESISTANCE, "抗火"),
+    RESISTANCE(5, MobEffects.RESISTANCE, "抗性提升"),
     FORTUNE(256, null, "时运"),
     DAMAGE(30, null, "伤害倍率"),
     REVIVAL(1000, null, "复活"),
     EXCAVATION(6, null, "挖掘"),
     CREATION(30, null, "无中生有"),
     REPAIR(100, null, "修复"),
-    IMMUNITY(23, null, "免疫"),
+    IMMUNITY(27, null, "免疫"),
     PROJECTILE_POWER(256, null, "投射强击"),
     FLIGHT(20, null, "飞翔"),
     LIFE_BUFFER(100, null, "生命缓冲");
@@ -42,6 +41,7 @@ public enum Skill {
         return name().toLowerCase(Locale.ROOT);
     }
 }
+
 
 
 
