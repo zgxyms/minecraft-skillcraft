@@ -10,6 +10,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -58,9 +59,17 @@ public final class Excavation {
         return new ItemStack(tools[Math.min(level, 5) - 1]);
     }
 
+    private static boolean appliesTo(ItemStack held, BlockState block) {
+        if (held.isCorrectToolForDrops(block)) return true;
+        if (held.is(Items.SHEARS) && block.is(SHEARS_HARVESTABLE)) return true;
+        if (block.is(Blocks.VINE) && held.is(ItemTags.AXES)) return true;
+        var tool = held.get(DataComponents.TOOL);
+        return tool != null && tool.getMiningSpeed(block) > tool.defaultMiningSpeed();
+    }
+
     public static ItemStack lootTool(Player player, BlockState block, ItemStack held) {
         ItemStack tool = virtualTool(player, block);
-        if (tool.is(Items.SHEARS) ? held.is(Items.SHEARS) : held.isCorrectToolForDrops(block)) return held;
+        if (appliesTo(held, block)) return held;
         if (tool.isEmpty()) {
             int level = level(player);
             if (level == 0 || held.isEmpty()) return held;
