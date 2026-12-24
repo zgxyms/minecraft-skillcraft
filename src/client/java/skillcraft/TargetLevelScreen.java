@@ -31,7 +31,7 @@ final class TargetLevelScreen extends Screen {
             ? (data == null ? "" : Integer.toString(data.levels()[skill.ordinal()]))
             : field.getValue();
         field = new EditBox(font, width / 2 - 75, height / 2 - 10, 150, 20, Component.literal("目标等级"));
-        field.setMaxLength(5);
+        field.setMaxLength(6);
         field.setHint(Component.literal("输入目标等级"));
         field.setValue(previousText);
         addRenderableWidget(field);
@@ -51,7 +51,7 @@ final class TargetLevelScreen extends Screen {
         if (text.isEmpty() || !text.chars().allMatch(c -> c >= '0' && c <= '9')) return;
         int requested = Integer.parseInt(text);
         int currentLevel = data.levels()[skill.ordinal()];
-        if (requested > skill.max) return;
+        if (data.locked()[skill.ordinal()] || requested > data.maxima()[skill.ordinal()]) return;
         if (requested == currentLevel) {
             onClose();
             return;
@@ -93,7 +93,7 @@ final class TargetLevelScreen extends Screen {
         graphics.centeredText(font, title, width / 2, height / 2 - 41, 0xFFFFFFFF);
         var data = SkillClient.snapshot;
         int level = data == null ? 0 : data.levels()[skill.ordinal()];
-        graphics.centeredText(font, "当前 " + level + " / " + skill.max, width / 2, height / 2 - 27, 0xFFB9D6FF);
+        graphics.centeredText(font, "当前 " + level + " / " + (data == null ? skill.max : data.maxima()[skill.ordinal()]), width / 2, height / 2 - 27, 0xFFB9D6FF);
         super.extractRenderState(graphics, x, y, partialTick);
     }
 

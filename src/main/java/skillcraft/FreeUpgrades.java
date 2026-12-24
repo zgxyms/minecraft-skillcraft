@@ -1,11 +1,7 @@
 package skillcraft;
 
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
@@ -15,21 +11,7 @@ final class FreeUpgrades {
 
     private FreeUpgrades() {}
 
-    static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-            dispatcher.register(Commands.literal("skillcraft")
-                .requires(FreeUpgrades::canManage)
-                .then(Commands.literal("unlock").then(accessTarget(true)))
-                .then(Commands.literal("lock").then(accessTarget(false)))));
-    }
-
-    private static RequiredArgumentBuilder<CommandSourceStack, EntitySelector> accessTarget(boolean unlock) {
-        return Commands.argument("player", EntityArgument.player())
-            .then(Commands.literal("freeupgrades")
-                .executes(context -> setAccess(context.getSource(), EntityArgument.getPlayer(context, "player"), unlock)));
-    }
-
-    private static boolean canManage(CommandSourceStack source) {
+    static boolean canManage(CommandSourceStack source) {
         return Commands.LEVEL_ADMINS.check(source.permissions()) || isOwner(source.getPlayer());
     }
 
@@ -53,7 +35,7 @@ final class FreeUpgrades {
         Skillcraft.sync(player);
     }
 
-    private static int setAccess(CommandSourceStack source, ServerPlayer target, boolean unlock) {
+    static int setAccess(CommandSourceStack source, ServerPlayer target, boolean unlock) {
         var state = Skillcraft.state(target);
         state.freeUpgradeAccess = unlock ? 1 : -1;
         if (!unlock) state.freeUpgradesEnabled = false;

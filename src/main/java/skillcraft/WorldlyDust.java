@@ -29,7 +29,7 @@ final class WorldlyDust extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
-        if (player == null || player.isSpectator() || !player.isShiftKeyDown()) return InteractionResult.PASS;
+        if (player == null || player.isSpectator() || !player.isShiftKeyDown() || !Creation.canCopy(player)) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer) {
             return WorldCopy.block(serverPlayer, context.getHand(), context.getClickedPos())
                 ? InteractionResult.SUCCESS : InteractionResult.FAIL;

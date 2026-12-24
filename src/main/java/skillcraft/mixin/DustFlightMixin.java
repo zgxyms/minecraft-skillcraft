@@ -21,12 +21,12 @@ abstract class DustFlightMixin {
         target = "Lnet/minecraft/world/entity/player/Player;noPhysics:Z", shift = At.Shift.AFTER))
     private void skillcraft$handFlight(CallbackInfo ci) {
         Player player = (Player) (Object) this;
+        if (!(player instanceof ServerPlayer) && !player.isLocalPlayer()) return;
         boolean phase = DustFlight.phase(player);
         if (phase) {
             player.noPhysics = true;
             player.setOnGround(false);
         }
-        if (!(player instanceof ServerPlayer) && !player.isLocalPlayer()) return;
         var abilities = player.getAbilities();
         boolean oldMayfly = abilities.mayfly;
         boolean oldFlying = abilities.flying;

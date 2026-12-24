@@ -17,7 +17,7 @@ final class DustErasure {
     private DustErasure() {}
 
     static void handle(ServerPlayer player, SkillPackets.EraseTarget request) {
-        if (!DustFlight.phase(player) || player.isSpectator() || !DustFlight.erasingChord(player)) return;
+        if (!DustFlight.canErase(player) || player.isSpectator() || !DustFlight.erasingChord(player)) return;
         var catalyst = player.getMainHandItem();
         boolean erased = request.block() ? block(player, BlockPos.of(request.target())) : entity(player, (int) request.target());
         if (!erased) return;

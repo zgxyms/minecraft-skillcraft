@@ -18,8 +18,8 @@ public final class SkillAttributes {
 
     public static void apply(ServerPlayer player) {
         var skills = Skillcraft.state(player);
-        set(player, Attributes.ATTACK_DAMAGE, STRENGTH, skills.active(Skill.STRENGTH) * 3);
-        set(player, Attributes.MAX_HEALTH, HEALTH, skills.active(Skill.HEALTH) * 10);
+        set(player, Attributes.ATTACK_DAMAGE, STRENGTH, skills.active(Skill.STRENGTH) * Skillcraft.config().strengthPerLevel());
+        set(player, Attributes.MAX_HEALTH, HEALTH, skills.active(Skill.HEALTH) * Skillcraft.config().healthPerLevel());
         if (player.getHealth() > player.getMaxHealth()) player.setHealth(player.getMaxHealth());
     }
 

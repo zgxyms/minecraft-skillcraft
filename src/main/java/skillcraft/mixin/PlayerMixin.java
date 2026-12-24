@@ -29,7 +29,7 @@ abstract class PlayerMixin {
                 && ((source.is(DamageTypeTags.IS_FALL) && Immunity.FALL.protects(player))
                     || (source.is(DamageTypeTags.IS_FIRE) && Immunity.FIRE.protects(player))
                     || (source.is(DamageTypeTags.IS_FREEZING) && Immunity.FREEZING.protects(player))
-                    || (DustFlight.flight(player) && !source.is(DamageTypes.GENERIC_KILL)))) {
+                    || (DustFlight.invulnerable(player) && !source.is(DamageTypes.GENERIC_KILL)))) {
             result.setReturnValue(false);
         }
     }

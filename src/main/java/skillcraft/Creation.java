@@ -41,16 +41,30 @@ public final class Creation {
             if (previous != state.copiesRemaining && player.containerMenu instanceof AbstractCraftingMenu menu) refresh(menu);
         }
         tickWorldDrops(player, state);
-        if (state.copiesRemaining > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) {
+        if (canCopy(player) && state.copiesRemaining > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) {
             long shown = menu.getResultSlot().getItem().getOrDefault(previewCount, 0L);
             if (shown != state.copiesRemaining) refresh(menu);
         }
     }
 
+    static void refreshFor(ServerPlayer player) {
+        if (player.containerMenu instanceof AbstractCraftingMenu menu) refresh(menu);
+    }
+
+    public static boolean canCopy(net.minecraft.world.entity.player.Player player) {
+        if (!DustAccess.WORLDLY.allowed(player, DustAccess.ACTION)) return false;
+        return player instanceof ServerPlayer server ? !Skillcraft.state(server).locked(Skill.CREATION)
+            : !clientCreationLocked;
+    }
+
+    static boolean clientCreationLocked;
+
     public static void purchase(ServerPlayer player, Item type) {
         int balance = Experience.balance(player);
-        if (balance < 1 || player.isSpectator()) return;
-        Experience.setBalance(player, balance - 1);
+        int price = Skillcraft.config().dustPrice();
+        DustAccess access = type == dust ? DustAccess.WORLDLY : DustAccess.OTHERWORLDLY;
+        if (balance < price || player.isSpectator() || !access.allowed(player, DustAccess.WHOLE)) return;
+        Experience.setBalance(player, balance - price);
         ItemStack item = new ItemStack(type);
         if (!player.getInventory().add(item)) player.drop(item, false);
     }
@@ -75,6 +89,7 @@ public final class Creation {
     }
 
     public static ItemStack preview(AbstractCraftingMenu menu, ServerPlayer player) {
+        if (!canCopy(player)) return ItemStack.EMPTY;
         SkillState state = Skillcraft.state(player);
         if (state.copiesRemaining > 0) return mark(state.pendingCopies, state.copiesRemaining);
         Recipe recipe = recipe(menu);
@@ -88,7 +103,7 @@ public final class Creation {
     }
 
     public static void collect(AbstractCraftingMenu menu, ServerPlayer player, boolean bulk) {
-        if (player.isSpectator() || (!bulk && !menu.getCarried().isEmpty())) return;
+        if (!canCopy(player) || player.isSpectator() || (!bulk && !menu.getCarried().isEmpty())) return;
         SkillState state = Skillcraft.state(player);
         if (state.copiesRemaining == 0) {
             Recipe recipe = recipe(menu);
@@ -117,7 +132,7 @@ public final class Creation {
 
     public static boolean copyInWorld(ServerPlayer player, net.minecraft.world.InteractionHand hand, ItemStack original) {
         ItemStack catalyst = player.getItemInHand(hand);
-        if (original.isEmpty() || !catalyst.is(dust) || !player.isAlive()
+        if (!canCopy(player) || original.isEmpty() || !catalyst.is(dust) || !player.isAlive()
                 || player.isSpectator() || !player.isShiftKeyDown()) return false;
         ItemStack template = original.copyWithCount(1);
         template.remove(previewCount);

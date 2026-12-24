@@ -3,12 +3,12 @@ package skillcraft;
 final class SkillDescriptions {
     private SkillDescriptions() {}
 
-    static String skill(Skill skill, int active, int selected) {
+    static String skill(Skill skill, int active, int selected, SkillPackets.Snapshot data) {
         return switch (skill) {
-            case STRENGTH -> "每级固定增加 3 点近战攻击伤害。当前加成：+" + (3 * active) + "。";
-            case HEALTH -> "每级固定增加 10 点生命上限。当前加成：+" + (10 * active) + "。";
-            case PROJECTILE_POWER -> "每级给玩家发射的伤害型发射物增加 3 点减免前伤害。当前加成：+" + (3 * active) + "。";
-            case DAMAGE -> "在护甲、抗性和吸收结算前，伤害乘以 10 的生效等级次方。当前：×10^" + active + "。";
+            case STRENGTH -> "每级固定增加 " + data.strengthPerLevel() + " 点近战攻击伤害。当前加成：+" + (data.strengthPerLevel() * active) + "。";
+            case HEALTH -> "每级固定增加 " + data.healthPerLevel() + " 点生命上限。当前加成：+" + (data.healthPerLevel() * active) + "。";
+            case PROJECTILE_POWER -> "每级给玩家发射的伤害型发射物增加 " + data.projectilePerLevel() + " 点减免前伤害。当前加成：+" + (data.projectilePerLevel() * active) + "。";
+            case DAMAGE -> "在护甲、抗性和吸收结算前，伤害乘以 " + data.damageBase() + " 的生效等级次方。当前：×" + data.damageBase() + "^" + active + "。";
             case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";
             case JUMP -> effect("对应等级的跳跃提升，提高跳跃高度。", active);
             case SPEED -> effect("对应等级的速度，提高移动速度。", active);
@@ -18,7 +18,10 @@ final class SkillDescriptions {
             case LOOTING -> "击杀时计入抢夺等级，空手也生效。附魔结算取技能与装备等级的乘积和加和中较大的一个。当前技能加成：" + active + " 级。";
             case FORTUNE -> "挖掘时计入时运等级，空手也可参与结算。附魔结算取乘积与加和中的较大值，仍须满足原版掉落条件。当前技能加成：" + active + " 级。";
             case INSTANT_KILL -> "主手攻击或自己的发射物命中时尝试秒杀目标，包括创造模式玩家。成功触发消耗 1 级；跳过生命缓冲，目标仍可用复活保命。当前剩余：" + active + " 次。";
-            case REVIVAL -> "致命伤害时消耗 1 级，恢复满血并获得 3 分钟抗性提升 I。当前剩余：" + active + " 次。";
+            case REVIVAL -> "致命伤害时消耗 1 级，恢复满血"
+                + (data.revivalResistanceLevel() > 0 && data.revivalResistanceSeconds() > 0
+                    ? "并获得 " + data.revivalResistanceSeconds() + " 秒 " + data.revivalResistanceLevel() + " 级抗性提升" : "")
+                + "。当前剩余：" + active + " 次。";
             case LIFE_BUFFER -> "受击前生命值达到配置阈值时，优先于复活抵挡致命伤害，触发后进入冷却，保留血量向上取整。当前保留最大生命值的 " + active + "%。";
             case FLIGHT -> "在空中按住 Shift 滑翔，松开即结束。可用烟花助推。当前速度倍率："
                 + (active == 0 ? "未生效" : "×" + active) + "。";

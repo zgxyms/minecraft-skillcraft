@@ -20,7 +20,8 @@ public final class ProjectileInstantKill {
                 || attacker.isSpectator() || target == attacker || !target.isAlive()) return false;
 
         var offhand = attacker.getOffhandItem();
-        boolean useDust = offhand.is(Creation.forgottenDust);
+        boolean useDust = offhand.is(Creation.forgottenDust)
+            && DustAccess.OTHERWORLDLY.allowed(attacker, DustAccess.ACTION);
         var skills = Skillcraft.state(attacker);
         if (!useDust && skills.active(Skill.INSTANT_KILL) == 0) return false;
         if (!Skillcraft.instantKill(attacker, target, level)) return false;

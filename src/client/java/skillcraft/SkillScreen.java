@@ -21,6 +21,8 @@ final class SkillScreen extends Screen {
         Skill.EXCAVATION, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING, Skill.CREATION
     };
     private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
+    private Button dust;
+    private Button forgotten;
     private InputWithModifiers input;
     private int page;
     private int ticks;
@@ -33,12 +35,10 @@ final class SkillScreen extends Screen {
     protected void init() {
         cards.clear();
         addRenderableWidget(CharacterScreen.button(() -> minecraft.gui.setScreen(new CharacterScreen(this))));
-        var dust = addRenderableWidget(Button.builder(Component.literal("浮"), clicked -> SkillClient.send(0, 6))
+        dust = addRenderableWidget(Button.builder(Component.literal("浮"), clicked -> SkillClient.send(0, 6))
             .bounds(34, 6, 24, 20).build());
-        dust.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个浮世之尘")));
-        var forgotten = addRenderableWidget(Button.builder(Component.literal("遗"), clicked -> SkillClient.send(0, 9))
-            .bounds(34, 27, 24, 20).build());
-        forgotten.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个遗世之尘")));
+        forgotten = addRenderableWidget(Button.builder(Component.literal("遗"), clicked -> SkillClient.send(0, 9))
+            .bounds(62, 6, 24, 20).build());
         addRenderableWidget(Button.builder(Component.literal("免疫设置"), clicked -> openImmunity())
             .bounds(width - 61, 6, 55, 20).build());
         int columns = 5;
@@ -90,20 +90,34 @@ final class SkillScreen extends Screen {
 
     private void updateButtons() {
         var data = SkillClient.snapshot;
+        updateDustButton(dust, DustAccess.WORLDLY, "浮世之尘", data);
+        updateDustButton(forgotten, DustAccess.OTHERWORLDLY, "遗世之尘", data);
         for (var entry : cards.entrySet()) {
             Skill skill = entry.getKey();
             int id = skill.ordinal();
             SkillCard button = entry.getValue();
-            button.active = data != null;
+            button.active = data != null && !data.locked()[id];
             if (data == null) continue;
             int level = data.levels()[id];
-            button.setLevel(level, data.enabled()[id]);
-            String status = data.enabled()[id] ? "已启用" : "已停用";
-            String cost = level == skill.max ? "已满级" : "升一级需要 " + ((level + 1) * data.multiplier()) + " 点经验";
-            String description = SkillDescriptions.skill(skill, data.enabled()[id] ? level : 0, Integer.bitCount(data.immunities()));
+            int max = data.maxima()[id];
+            boolean locked = data.locked()[id];
+            button.setLevel(level, max, data.enabled()[id]);
+            String status = locked ? "管理员已锁定" : data.enabled()[id] ? "已启用" : "已停用";
+            String cost = locked ? "禁止升降级" : level >= max ? "已达等级上限"
+                : "升一级需要 " + ((level + 1L) * data.multipliers()[id]) + " 点经验";
+            String description = SkillDescriptions.skill(skill, data.enabled()[id] ? level : 0,
+                Integer.bitCount(data.immunities()), data);
             button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-                level + "/" + skill.max + " · " + status + " · " + cost + "\n" + description)));
+                level + "/" + max + " · " + status + " · " + cost + "\n" + description)));
         }
+    }
+
+    private void updateDustButton(Button button, DustAccess access, String title, SkillPackets.Snapshot data) {
+        boolean allowed = data != null && access.allowed(minecraft.player, DustAccess.WHOLE);
+        button.active = allowed && data.experience() >= data.dustPrice();
+        String tooltip = data == null ? "正在同步…" : !allowed ? title + "已被管理员锁定"
+            : "消耗 " + data.dustPrice() + " 点经验，获得 1 个" + title;
+        button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(tooltip)));
     }
 
     @Override
@@ -122,7 +136,7 @@ final class SkillScreen extends Screen {
         }
         if (click.button() == 1 && SkillClient.snapshot != null) {
             for (var entry : cards.entrySet()) {
-                if (entry.getValue().isMouseOver(click.x(), click.y())) {
+                if (entry.getValue().active && entry.getValue().isMouseOver(click.x(), click.y())) {
                     minecraft.gui.setScreen(new TargetLevelScreen(this, entry.getKey()));
                     return true;
                 }
@@ -182,9 +196,9 @@ final class SkillScreen extends Screen {
             levelText = "… / " + skill.max;
         }
 
-        void setLevel(int level, boolean enabled) {
+        void setLevel(int level, int max, boolean enabled) {
             this.enabled = enabled;
-            levelText = level + " / " + skill.max;
+            levelText = level + " / " + max;
             setMessage(Component.literal(skill.title + " " + levelText));
         }
 

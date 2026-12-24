@@ -3,55 +3,110 @@ package skillcraft;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
-public record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownSeconds, int bufferThresholdPercent) {
-    public static final int DEFAULT_COPY_DROP_LIMIT = 6400;
-    private static final String UPGRADE_KEY = "upgradeExperienceMultiplier";
-    private static final String DROP_KEY = "copyDropLimit";
+record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownSeconds,
+                   int bufferThresholdPercent, int dustPrice, double strengthPerLevel,
+                   double damageBase, double projectilePerLevel, double healthPerLevel,
+                   int revivalResistanceLevel, int revivalResistanceSeconds,
+                   Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers) {
+    private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING};
 
-    public static SkillConfig load() {
+    int maxLevel(Skill skill) {
+        return maxLevels.getOrDefault(skill, skill.max);
+    }
+
+    int upgradeMultiplier(Skill skill) {
+        return upgradeMultiplier * upgradeMultipliers.get(skill);
+    }
+
+    static SkillConfig load() {
         var path = FabricLoader.getInstance().getConfigDir().resolve("skillcraft.properties");
         try {
             Files.createDirectories(path.getParent());
-            if (Files.notExists(path)) {
-                Files.writeString(path, "# Restart the game/server after editing.\n"
-                    + "# Upgrade experience multiplier (0-1024).\n" + UPGRADE_KEY + "=1\n");
-            }
             var properties = new Properties();
-            try (var input = Files.newBufferedReader(path)) {
-                properties.load(input);
+            if (Files.exists(path)) {
+                try (var input = Files.newBufferedReader(path)) {
+                    properties.load(input);
+                }
             }
-            addDefault(path, properties, DROP_KEY, DEFAULT_COPY_DROP_LIMIT);
-            addDefault(path, properties, "lifeBufferCooldownSeconds", 180);
-            addDefault(path, properties, "lifeBufferThresholdPercent", 10);
-            return new SkillConfig(read(properties, UPGRADE_KEY, 1, 1024),
-                read(properties, DROP_KEY, DEFAULT_COPY_DROP_LIMIT, Integer.MAX_VALUE),
-                read(properties, "lifeBufferCooldownSeconds", 180, Integer.MAX_VALUE),
-                read(properties, "lifeBufferThresholdPercent", 10, 100));
+            var settings = new Settings(properties);
+            int upgrade = settings.integer("upgradeExperienceMultiplier", 1, 1024, "全局升级经验倍率");
+            int drops = settings.integer("copyDropLimit", 6400, Integer.MAX_VALUE, "单次复制掉落上限（件）");
+            int cooldown = settings.integer("lifeBufferCooldownSeconds", 180, Integer.MAX_VALUE, "生命缓冲冷却（秒）");
+            int threshold = settings.integer("lifeBufferThresholdPercent", 10, 100, "生命缓冲触发血量门槛（%）");
+            int price = settings.integer("dustExperienceCost", 1, Integer.MAX_VALUE, "两种尘共用的单个兑换经验");
+            double strength = settings.decimal("strengthPerLevel", 3, 0, 1_000_000, "力量每级增加的攻击力");
+            double damage = settings.decimal("damageMultiplierBase", 10, 1, 1_000_000, "伤害倍率的底数");
+            double projectile = settings.decimal("projectilePowerPerLevel", 3, 0, 1_000_000, "投射强击每级增加的伤害");
+            double health = settings.decimal("healthPerLevel", 10, 0, 1_000_000, "生命健康每级增加的生命值");
+            int resistance = settings.integer("revivalResistanceLevel", 1, 256, "复活后抗性提升的等级（0 为关闭）");
+            int seconds = settings.integer("revivalResistanceSeconds", 180, Integer.MAX_VALUE / 20,
+                "复活后抗性提升的时长（秒，0 为关闭）");
+            var maxLevels = new EnumMap<Skill, Integer>(Skill.class);
+            for (Skill skill : CONFIGURABLE_MAX) {
+                maxLevels.put(skill, settings.integer("skill." + skill.id() + ".maxLevel", skill.max, 100_000,
+                    skill.title + "的最大等级（调低上限不退款）"));
+            }
+            var multipliers = new EnumMap<Skill, Integer>(Skill.class);
+            for (Skill skill : Skill.values()) {
+                multipliers.put(skill, settings.integer("skill." + skill.id() + ".upgradeExperienceMultiplier",
+                    1, 1024, skill.title + "的独立升级经验倍率（与全局倍率相乘）"));
+            }
+            settings.appendComments(path);
+            return new SkillConfig(upgrade, drops, cooldown, threshold, price, strength, damage, projectile,
+                health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers));
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
     }
 
-    private static void addDefault(java.nio.file.Path path, Properties properties, String key, int value)
-            throws IOException {
-        if (!properties.containsKey(key)) {
-            Files.writeString(path, "\n" + key + "=" + value + "\n", StandardOpenOption.APPEND);
-        }
-    }
+    private record Entry(String fallback, String comment) {}
 
-    private static int read(Properties properties, String key, int fallback, int max) {
-        try {
-            int value = Integer.parseInt(properties.getProperty(key, Integer.toString(fallback)).trim());
-            if (value >= 0 && value <= max) return value;
-        } catch (NumberFormatException invalid) {
-            // Report the same validation message for malformed and out-of-range values.
+    private record Settings(Properties values, Map<String, Entry> entries) {
+        Settings(Properties values) {
+            this(values, new LinkedHashMap<>());
         }
-        Skillcraft.LOGGER.warn("Using {}={}; expected an integer from 0 through {}", key, fallback, max);
-        return fallback;
+
+        int integer(String key, int fallback, int max, String description) {
+            entries.put(key, new Entry(Integer.toString(fallback), description + "，整数 0～" + max));
+            try {
+                int value = Integer.parseInt(values.getProperty(key, Integer.toString(fallback)).trim());
+                if (value >= 0 && value <= max) return value;
+            } catch (NumberFormatException ignored) {}
+            Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
+            return fallback;
+        }
+
+        double decimal(String key, int fallback, int min, int max, String description) {
+            entries.put(key, new Entry(Integer.toString(fallback), description + "，范围 " + min + "～" + max));
+            try {
+                double value = Double.parseDouble(values.getProperty(key, Integer.toString(fallback)).trim());
+                if (value >= min && value <= max) return value;
+            } catch (NumberFormatException ignored) {}
+            Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
+            return fallback;
+        }
+
+        void appendComments(java.nio.file.Path path) throws IOException {
+            String header = "# Skillcraft 配置说明（保存后重启游戏或服务端）";
+            String old = Files.exists(path) ? Files.readString(path) : "";
+            int previousHeader = old.indexOf(header);
+            if (previousHeader >= 0 && entries.keySet().stream().allMatch(values::containsKey)) return;
+            var content = new StringBuilder(old);
+            if (!old.isEmpty()) content.append("\n");
+            content.append(header).append("\n");
+            entries.forEach((key, entry) -> {
+                content.append("# ").append(key).append("：").append(entry.comment())
+                    .append("，默认 ").append(entry.fallback()).append("\n");
+                if (!values.containsKey(key)) content.append(key).append('=').append(entry.fallback()).append("\n");
+            });
+            Files.writeString(path, content);
+        }
     }
 }
-

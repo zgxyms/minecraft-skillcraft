@@ -27,7 +27,7 @@ abstract class WorldCopyInputMixin {
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void skillcraft$copyDroppedItem(CallbackInfo ci) {
         if (player == null || player.isSpectator() || player.isHandsBusy()) return;
-        if (DustFlight.phase(player) && DustFlight.erasingChord(player)
+        if (DustFlight.canErase(player) && DustFlight.erasingChord(player)
                 && ClientPlayNetworking.canSend(SkillPackets.EraseTarget.TYPE)) {
             skillcraft$erase();
             ci.cancel();
@@ -36,6 +36,7 @@ abstract class WorldCopyInputMixin {
         if (!player.isShiftKeyDown() || !ClientPlayNetworking.canSend(SkillPackets.CopyItem.TYPE)) return;
 
         InteractionHand hand;
+        if (!Creation.canCopy(player)) return;
         if (player.getMainHandItem().is(Creation.dust)) hand = InteractionHand.MAIN_HAND;
         else if (player.getOffhandItem().is(Creation.dust)) hand = InteractionHand.OFF_HAND;
         else return;

@@ -12,11 +12,17 @@ public final class SkillState {
     public net.minecraft.world.item.ItemStack pendingCopies = net.minecraft.world.item.ItemStack.EMPTY;
     public long copiesRemaining;
     long lifeBufferReadyAt;
+    long pendingRefund;
+    int dustLocks;
+    int immunityLocks;
+    private final EnumMap<Skill, Integer> restrictions = new EnumMap<>(Skill.class);
     int freeUpgradeAccess;
     boolean freeUpgradesEnabled;
     public boolean dropCopiesAutomatically;
     final ArrayDeque<Creation.DropBatch> worldCopies = new ArrayDeque<>();
 
+    record AppliedEffect(net.minecraft.world.effect.MobEffectInstance effect, int amplifier) {}
+    final EnumMap<Skill, AppliedEffect> skillEffects = new EnumMap<>(Skill.class);
     net.minecraft.world.effect.MobEffectInstance immunityVision;
     private final List<Immunity> immunities = new ArrayList<>();
 
@@ -31,6 +37,7 @@ public final class SkillState {
     }
 
     public void selectImmunity(Immunity option, boolean selected) {
+        if (locked(Skill.IMMUNITY) || (immunityLocks & option.bit()) != 0) return;
         if (!selected) {
             immunities.remove(option);
         } else if (!immunities.contains(option) && immunities.size() < level(Skill.IMMUNITY)) {
@@ -50,14 +57,45 @@ public final class SkillState {
     }
 
     public boolean enabled(Skill skill) {
-        return !disabled.contains(skill);
+        return !locked(skill) && !disabled.contains(skill);
     }
 
     public int active(Skill skill) {
         return enabled(skill) ? level(skill) : 0;
     }
 
+    boolean locked(Skill skill) {
+        return restrictions.getOrDefault(skill, 0) == -1;
+    }
+
+    int maxLevel(Skill skill) {
+        int restriction = restrictions.getOrDefault(skill, 0);
+        int max = Skillcraft.config().maxLevel(skill);
+        return restriction > 0 ? Math.min(max, restriction - 1) : max;
+    }
+
+    void restrict(Skill skill, int firstLockedLevel) {
+        if (firstLockedLevel == 0) restrictions.remove(skill);
+        else restrictions.put(skill, firstLockedLevel);
+        if (skill == Skill.IMMUNITY && firstLockedLevel == 0) immunityLocks = 0;
+        if (firstLockedLevel > 0) {
+            var costs = ledger(skill);
+            int max = maxLevel(skill);
+            while (costs.size() > max) pendingRefund += removeLevel(skill, costs);
+        }
+    }
+
+    void lockImmunity(Immunity option, boolean lock) {
+        if (lock) {
+            immunityLocks |= option.bit();
+            immunities.remove(option);
+        } else {
+            immunityLocks &= ~option.bit();
+        }
+    }
+
     public void toggle(Skill skill) {
+        if (locked(skill)) return;
         if (!disabled.remove(skill)) disabled.add(skill);
     }
 
@@ -66,13 +104,15 @@ public final class SkillState {
     }
 
     public int change(Skill skill, int operation, int balance, int multiplier, boolean free) {
+        if (locked(skill)) return 0;
         if (free) multiplier = 0;
         List<Integer> costs = ledger(skill);
         int delta = 0;
         if (operation == 0 || operation == 1) {
-            while (costs.size() < skill.max) {
-                int cost = (costs.size() + 1) * multiplier;
-                if (balance + delta < cost) break;
+            while (costs.size() < maxLevel(skill)) {
+                long price = (costs.size() + 1L) * multiplier;
+                if (balance + delta < price) break;
+                int cost = (int) price;
                 costs.add(cost);
                 delta -= cost;
                 if (operation == 0) break;
@@ -98,7 +138,7 @@ public final class SkillState {
     }
 
     public int changeTo(Skill skill, int target, int balance, int multiplier, boolean free) {
-        if (target < 0 || target > skill.max) return 0;
+        if (locked(skill) || target < 0 || target > maxLevel(skill)) return 0;
         if (free) multiplier = 0;
         List<Integer> costs = ledger(skill);
         int current = costs.size();
@@ -143,12 +183,16 @@ public final class SkillState {
             }
         }
         data.putLong("life_buffer_ready_at", lifeBufferReadyAt);
+        data.putLong("pending_refund", pendingRefund);
+        data.putInt("dust_locks", dustLocks);
+        data.putInt("immunity_locks", immunityLocks);
         data.putInt("free_upgrade_access", freeUpgradeAccess);
         data.putBoolean("free_upgrades_enabled", freeUpgradesEnabled);
         data.putIntArray("immunity_choices", immunities.stream().mapToInt(Immunity::ordinal).toArray());
         for (Skill skill : Skill.values()) {
             data.putIntArray(skill.id(), ledger(skill).stream().mapToInt(Integer::intValue).toArray());
-            data.putBoolean(skill.id() + "_enabled", enabled(skill));
+            data.putBoolean(skill.id() + "_enabled", !disabled.contains(skill));
+            data.putInt(skill.id() + "_restriction", restrictions.getOrDefault(skill, 0));
         }
     }
 
@@ -157,6 +201,10 @@ public final class SkillState {
         lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
         freeUpgradeAccess = Math.clamp(data.getIntOr("free_upgrade_access", 0), -1, 1);
         freeUpgradesEnabled = freeUpgradeAccess != -1 && data.getBooleanOr("free_upgrades_enabled", false);
+        pendingRefund = Math.max(0, data.getLongOr("pending_refund", 0));
+        dustLocks = data.getIntOr("dust_locks", 0);
+        immunityLocks = data.getIntOr("immunity_locks", 0);
+        restrictions.clear();
         immunities.clear();
         worldCopies.clear();
         for (ValueInput entry : data.childrenListOrEmpty("world_copy_drops")) {
@@ -173,8 +221,10 @@ public final class SkillState {
         disabled.clear();
         for (Skill skill : Skill.values()) {
             int[] costs = data.getIntArray(skill.id()).orElseGet(() -> new int[0]);
-            for (int i = 0; i < Math.min(costs.length, skill.max); i++) {
-                ledger(skill).add(Math.clamp(costs[i], 0, (i + 1) * 1024));
+            int restriction = data.getIntOr(skill.id() + "_restriction", 0);
+            if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
+            for (int i = 0; i < Math.min(costs.length, maxLevel(skill)); i++) {
+                ledger(skill).add(Math.max(0, costs[i]));
             }
             if (!data.getBooleanOr(skill.id() + "_enabled", skill != Skill.INSTANT_KILL)) disabled.add(skill);
         }
@@ -183,12 +233,17 @@ public final class SkillState {
             if (immunities.size() == level(Skill.IMMUNITY)) break;
             if (id < 0 || id >= Immunity.OPTIONS.length) continue;
             Immunity option = Immunity.OPTIONS[id];
-            if (!immunities.contains(option)) immunities.add(option);
+            if ((immunityLocks & option.bit()) == 0 && !immunities.contains(option)) immunities.add(option);
         }
     }
 
     public void copyFrom(SkillState old) {
         lifeBufferReadyAt = old.lifeBufferReadyAt;
+        pendingRefund = old.pendingRefund;
+        dustLocks = old.dustLocks;
+        immunityLocks = old.immunityLocks;
+        restrictions.clear();
+        restrictions.putAll(old.restrictions);
         freeUpgradeAccess = old.freeUpgradeAccess;
         freeUpgradesEnabled = old.freeUpgradesEnabled;
         immunities.clear();

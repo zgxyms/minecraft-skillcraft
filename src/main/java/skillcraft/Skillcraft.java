@@ -36,7 +36,7 @@ public final class Skillcraft implements ModInitializer {
         config = SkillConfig.load();
         Attributes.ATTACK_DAMAGE.value().setSyncable(true);
         Creation.register();
-        FreeUpgrades.register();
+        SkillCommands.register();
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.FreeUpgradeConfirmation.TYPE, SkillPackets.FreeUpgradeConfirmation.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.FreeUpgradeConfirmation.TYPE,
             (confirmation, context) -> FreeUpgrades.confirm(context.player(), confirmation.phrase()));
@@ -59,6 +59,7 @@ public final class Skillcraft implements ModInitializer {
             boolean repairTick = server.getTickCount() % 20 == 0;
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.isAlive()) {
+                    if (payRefund(player)) sync(player);
                     SkillAttributes.apply(player);
                     updateEffects(player);
                     Immunity.tick(player);
@@ -125,7 +126,7 @@ public final class Skillcraft implements ModInitializer {
             state.toggle(skill);
         } else {
             int balance = Experience.balance(player);
-            int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier(), FreeUpgrades.active(player));
+            int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier(skill), FreeUpgrades.active(player));
             if (delta != 0) Experience.setBalance(player, balance + delta);
         }
         refreshSkill(player, skill);
@@ -136,14 +137,27 @@ public final class Skillcraft implements ModInitializer {
         if (!player.isAlive() || packet.skill() < 0 || packet.skill() >= SKILLS.length) return;
         Skill skill = SKILLS[packet.skill()];
         int balance = Experience.balance(player);
-        int delta = state(player).changeTo(skill, packet.level(), balance, config.upgradeMultiplier(), FreeUpgrades.active(player));
+        int delta = state(player).changeTo(skill, packet.level(), balance, config.upgradeMultiplier(skill), FreeUpgrades.active(player));
         if (delta != 0) Experience.setBalance(player, balance + delta);
         refreshSkill(player, skill);
         sync(player);
     }
 
-    private static void refreshSkill(ServerPlayer player, Skill skill) {
+    static boolean payRefund(ServerPlayer player) {
+        var state = state(player);
+        if (state.pendingRefund == 0) return false;
+        int balance = Experience.balance(player);
+        int paid = (int) Math.min(state.pendingRefund, Integer.MAX_VALUE - balance);
+        if (paid == 0) return false;
+        Experience.setBalance(player, balance + paid);
+        state.pendingRefund -= paid;
+        return true;
+    }
+
+    static void refreshSkill(ServerPlayer player, Skill skill) {
         if (skill == Skill.IMMUNITY) Immunity.tick(player);
+        if (skill.effect != null) updateEffects(player);
+        if (skill == Skill.CREATION) Creation.refreshFor(player);
         if (skill == Skill.STRENGTH || skill == Skill.HEALTH) SkillAttributes.apply(player);
     }
 
@@ -152,13 +166,23 @@ public final class Skillcraft implements ModInitializer {
         SkillState state = state(player);
         int[] levels = new int[SKILLS.length];
         boolean[] enabled = new boolean[SKILLS.length];
+        boolean[] locked = new boolean[SKILLS.length];
+        int[] maxima = new int[SKILLS.length];
+        int[] multipliers = new int[SKILLS.length];
+        boolean free = FreeUpgrades.active(player);
         for (Skill skill : SKILLS) {
             levels[skill.ordinal()] = state.level(skill);
             enabled[skill.ordinal()] = state.enabled(skill);
+            locked[skill.ordinal()] = state.locked(skill);
+            maxima[skill.ordinal()] = state.maxLevel(skill);
+            multipliers[skill.ordinal()] = free ? 0 : config.upgradeMultiplier(skill);
         }
-        boolean free = FreeUpgrades.active(player);
         ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player),
-            free ? 0 : config.upgradeMultiplier(), levels, enabled, state.immunityMask(), FreeUpgrades.eligible(player), free));
+            free ? 0 : config.upgradeMultiplier(), levels, enabled, maxima, multipliers, locked,
+            state.immunityMask(), state.immunityLocks, FreeUpgrades.eligible(player), free,
+            state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
+            config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
+            config.revivalResistanceSeconds()));
     }
 
     private static void updateEffects(ServerPlayer player) {
@@ -166,14 +190,25 @@ public final class Skillcraft implements ModInitializer {
         for (Skill skill : SKILLS) {
             if (skill.effect == null) continue;
             int level = state.active(skill);
-            if (level == 0) continue;
             var current = player.getEffect(skill.effect);
+            var applied = state.skillEffects.get(skill);
+            if (current != null && applied != null && current == applied.effect()
+                    && current.getAmplifier() == applied.amplifier()
+                    && (state.locked(skill) || (state.enabled(skill) && current.getAmplifier() >= level)) && current.isAmbient()
+                    && !current.isVisible() && !current.showIcon() && current.getDuration() <= 60) {
+                player.removeEffect(skill.effect);
+                state.skillEffects.remove(skill);
+                current = null;
+            }
+            if (level == 0) continue;
             int duration = 60;
             int refresh = 10;
             if (current == null || current.getAmplifier() < level - 1
                     || (current.getAmplifier() == level - 1 && !current.isInfiniteDuration()
                         && current.getDuration() <= refresh)) {
-                player.addEffect(new MobEffectInstance(skill.effect, duration, level - 1, true, false, false));
+                if (player.addEffect(new MobEffectInstance(skill.effect, duration, level - 1, true, false, false))) {
+                    state.skillEffects.put(skill, new SkillState.AppliedEffect(player.getEffect(skill.effect), level - 1));
+                }
             }
         }
     }
@@ -183,7 +218,10 @@ public final class Skillcraft implements ModInitializer {
         if (state.active(Skill.REVIVAL) == 0) return false;
         state.consume(Skill.REVIVAL);
         player.setHealth(player.getMaxHealth());
-        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 3600, 0));
+        if (config.revivalResistanceLevel() > 0 && config.revivalResistanceSeconds() > 0) {
+            player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,
+                config.revivalResistanceSeconds() * 20, config.revivalResistanceLevel() - 1));
+        }
         player.level().broadcastEntityEvent(player, EntityEvent.PROTECTED_FROM_DEATH);
         sync(player);
         return true;
@@ -192,7 +230,7 @@ public final class Skillcraft implements ModInitializer {
     public static float projectileDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile
                 && source.getEntity() instanceof ServerPlayer owner) {
-            return damage + 3f * state(owner).active(Skill.PROJECTILE_POWER);
+            return (float) Math.min(Float.MAX_VALUE, damage + config.projectilePerLevel() * state(owner).active(Skill.PROJECTILE_POWER));
         }
         return damage;
     }
@@ -203,7 +241,7 @@ public final class Skillcraft implements ModInitializer {
 
     public static float scaleDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && source.getEntity() instanceof ServerPlayer attacker) {
-            return (float) Math.min(Float.MAX_VALUE, damage * Math.pow(10, state(attacker).active(Skill.DAMAGE)));
+            return (float) Math.min(Float.MAX_VALUE, damage * Math.pow(config.damageBase(), state(attacker).active(Skill.DAMAGE)));
         }
         return damage;
     }

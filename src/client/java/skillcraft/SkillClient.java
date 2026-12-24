@@ -19,6 +19,8 @@ public final class SkillClient implements ClientModInitializer {
             InputConstants.KEY_Y, KeyMapping.Category.register(Identifier.fromNamespaceAndPath("skillcraft", "skills"))));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.Snapshot.TYPE, (packet, context) -> {
             snapshot = packet;
+            DustAccess.clientLocks = packet.dustLocks();
+            Creation.clientCreationLocked = packet.locked()[Skill.CREATION.ordinal()];
             int flight = Skill.FLIGHT.ordinal();
             SkillFlight.clientLevel = packet.enabled()[flight] ? packet.levels()[flight] : 0;
             int excavation = Skill.EXCAVATION.ordinal();
@@ -27,6 +29,8 @@ public final class SkillClient implements ClientModInitializer {
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             snapshot = null;
+            DustAccess.clientLocks = 0;
+            Creation.clientCreationLocked = false;
             SkillFlight.clientLevel = 0;
             Skillcraft.clientExcavation = 0;
             Immunity.clientMask = 0;

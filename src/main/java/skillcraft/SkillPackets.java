@@ -81,35 +81,68 @@ public final class SkillPackets {
         }
     }
 
-    public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled, int immunities,
-                           boolean freeEligible, boolean freeActive)
-            implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v6"));
+    public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled,
+                           int[] maxima, int[] multipliers, boolean[] locked, int immunities, int immunityLocks,
+                           boolean freeEligible, boolean freeActive, int dustLocks, int dustPrice,
+                           double strengthPerLevel, double damageBase, double projectilePerLevel, double healthPerLevel,
+                           int revivalResistanceLevel, int revivalResistanceSeconds) implements CustomPacketPayload {
+        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v7"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
             (buffer, snapshot) -> {
                 buffer.writeVarInt(snapshot.experience);
                 buffer.writeVarInt(snapshot.multiplier);
                 buffer.writeVarInt(snapshot.immunities);
+                buffer.writeVarInt(snapshot.immunityLocks);
                 buffer.writeBoolean(snapshot.freeEligible);
                 buffer.writeBoolean(snapshot.freeActive);
+                buffer.writeVarInt(snapshot.dustLocks);
+                buffer.writeVarInt(snapshot.dustPrice);
+                buffer.writeDouble(snapshot.strengthPerLevel);
+                buffer.writeDouble(snapshot.damageBase);
+                buffer.writeDouble(snapshot.projectilePerLevel);
+                buffer.writeDouble(snapshot.healthPerLevel);
+                buffer.writeVarInt(snapshot.revivalResistanceLevel);
+                buffer.writeVarInt(snapshot.revivalResistanceSeconds);
                 for (Skill skill : Skill.values()) {
-                    buffer.writeVarInt(snapshot.levels[skill.ordinal()]);
-                    buffer.writeBoolean(snapshot.enabled[skill.ordinal()]);
+                    int index = skill.ordinal();
+                    buffer.writeVarInt(snapshot.levels[index]);
+                    buffer.writeBoolean(snapshot.enabled[index]);
+                    buffer.writeVarInt(snapshot.maxima[index]);
+                    buffer.writeVarInt(snapshot.multipliers[index]);
+                    buffer.writeBoolean(snapshot.locked[index]);
                 }
             },
             buffer -> {
                 int experience = buffer.readVarInt();
                 int multiplier = buffer.readVarInt();
                 int immunities = buffer.readVarInt();
+                int immunityLocks = buffer.readVarInt();
                 boolean freeEligible = buffer.readBoolean();
                 boolean freeActive = buffer.readBoolean();
+                int dustLocks = buffer.readVarInt();
+                int dustPrice = buffer.readVarInt();
+                double strength = buffer.readDouble();
+                double damage = buffer.readDouble();
+                double projectile = buffer.readDouble();
+                double health = buffer.readDouble();
+                int reviveLevel = buffer.readVarInt();
+                int reviveSeconds = buffer.readVarInt();
                 int[] levels = new int[Skill.values().length];
                 boolean[] enabled = new boolean[levels.length];
+                int[] maxima = new int[levels.length];
+                int[] multipliers = new int[levels.length];
+                boolean[] locked = new boolean[levels.length];
                 for (Skill skill : Skill.values()) {
-                    levels[skill.ordinal()] = buffer.readVarInt();
-                    enabled[skill.ordinal()] = buffer.readBoolean();
+                    int index = skill.ordinal();
+                    levels[index] = buffer.readVarInt();
+                    enabled[index] = buffer.readBoolean();
+                    maxima[index] = buffer.readVarInt();
+                    multipliers[index] = buffer.readVarInt();
+                    locked[index] = buffer.readBoolean();
                 }
-                return new Snapshot(experience, multiplier, levels, enabled, immunities, freeEligible, freeActive);
+                return new Snapshot(experience, multiplier, levels, enabled, maxima, multipliers, locked,
+                    immunities, immunityLocks, freeEligible, freeActive, dustLocks, dustPrice,
+                    strength, damage, projectile, health, reviveLevel, reviveSeconds);
             });
 
         @Override
@@ -118,11 +151,3 @@ public final class SkillPackets {
         }
     }
 }
-
-
-
-
-
-
-
-

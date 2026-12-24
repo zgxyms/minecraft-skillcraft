@@ -67,8 +67,9 @@ final class ImmunityScreen extends Screen {
         boolean hasFreeSlot = Integer.bitCount(data.immunities()) < level;
         for (var entry : buttons.entrySet()) {
             boolean selected = (data.immunities() & entry.getKey().bit()) != 0;
-            entry.getValue().active = (selected || hasFreeSlot) && awaiting == null;
-            entry.getValue().setMessage(Component.literal(entry.getKey().title + (selected ? " ✓" : "")));
+            boolean locked = data.locked()[Skill.IMMUNITY.ordinal()] || (data.immunityLocks() & entry.getKey().bit()) != 0;
+            entry.getValue().active = !locked && (selected || hasFreeSlot) && awaiting == null;
+            entry.getValue().setMessage(Component.literal(entry.getKey().title + (locked ? " · 锁定" : selected ? " ✓" : "")));
         }
     }
 

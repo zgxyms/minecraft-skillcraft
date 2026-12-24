@@ -11,11 +11,24 @@ public final class DustFlight {
     }
 
     public static boolean phase(Player player) {
-        return player.isAlive() && player.getMainHandItem().is(Creation.forgottenDust);
+        return player.isAlive() && player.getMainHandItem().is(Creation.forgottenDust)
+            && DustAccess.OTHERWORLDLY.allowed(player, DustAccess.FLIGHT);
     }
 
     public static boolean flight(Player player) {
-        return phase(player) || (player.isAlive() && player.getMainHandItem().is(Creation.dust));
+        return phase(player) || (player.isAlive() && player.getMainHandItem().is(Creation.dust)
+            && DustAccess.WORLDLY.allowed(player, DustAccess.FLIGHT));
+    }
+
+    public static boolean invulnerable(Player player) {
+        var hand = player.getMainHandItem();
+        return (hand.is(Creation.dust) && DustAccess.WORLDLY.allowed(player, DustAccess.INVULNERABILITY))
+            || (hand.is(Creation.forgottenDust) && DustAccess.OTHERWORLDLY.allowed(player, DustAccess.INVULNERABILITY));
+    }
+
+    public static boolean canErase(Player player) {
+        return player.isAlive() && player.getMainHandItem().is(Creation.forgottenDust)
+            && DustAccess.OTHERWORLDLY.allowed(player, DustAccess.ACTION);
     }
 
     public static boolean erasingChord(Player player) {
