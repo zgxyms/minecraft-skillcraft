@@ -218,7 +218,8 @@ public final class Skillcraft implements ModInitializer {
             state.immunityMask(), state.immunityLocks, FreeUpgrades.eligible(player), free,
             state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
-            config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices));
+            config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices,
+            config.experienceGain().points(state.active(Skill.EXPERIENCE_GAIN))));
     }
 
     private static void updateEffects(ServerPlayer player) {
@@ -269,7 +270,7 @@ public final class Skillcraft implements ModInitializer {
         if (level == 0 || player.isSpectator()) return;
         if (++state.experienceGainTicks < 1200) return;
         state.experienceGainTicks = 0;
-        int points = Math.min(level, Integer.MAX_VALUE - Experience.balance(player));
+        int points = Math.min(config.experienceGain().points(level), Integer.MAX_VALUE - Experience.balance(player));
         if (points > 0) {
             player.giveExperiencePoints(points);
             sync(player);

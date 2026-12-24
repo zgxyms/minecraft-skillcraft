@@ -9,7 +9,7 @@ final class SkillDescriptions {
             case HEALTH -> "每级固定增加 " + data.healthPerLevel() + " 点生命上限。当前加成：+" + (data.healthPerLevel() * active) + "。";
             case PROJECTILE_POWER -> "每级给玩家发射的伤害型发射物增加 " + data.projectilePerLevel() + " 点减免前伤害。当前加成：+" + (data.projectilePerLevel() * active) + "。";
             case DAMAGE -> "在护甲、抗性和吸收结算前，伤害乘以 " + data.damageBase() + " 的生效等级次方。当前：×" + data.damageBase() + "^" + active + "。";
-            case EXPERIENCE_GAIN -> "每在线生效一分钟获得 " + active + " 点基础经验，享受经验倍率。";
+            case EXPERIENCE_GAIN -> "每在线生效一分钟获得 " + data.experienceGainPoints() + " 点基础经验，享受经验倍率。";
             case EXPERIENCE -> "获得的经验点乘以 2 的生效等级次方。当前：×" + (1L << active) + "。";
             case JUMP -> effect("对应等级的跳跃提升，提高跳跃高度。", active);
             case SPEED -> effect("对应等级的速度，提高移动速度。", active);

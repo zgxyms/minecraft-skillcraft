@@ -14,7 +14,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
-                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase) {
+                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
         Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN};
 
@@ -78,10 +78,17 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                 multipliers.put(skill, settings.integer("skill." + skill.id() + ".upgradeExperienceMultiplier",
                     multiplier, 1024, skill.title + "的独立升级经验倍率（与全局倍率相乘）"));
             }
+            String gain = "skill.experience_gain.";
+            var experienceGain = new ExperienceGain(
+                settings.integer(gain + "rewardMode", 2, 1, 3, "经验发放方式（1 固定递增、2 按等级递增、3 逐级倍增）"),
+                settings.amount(gain + "baseReward", 1, 0, "一级每分钟的基础经验"),
+                settings.amount(gain + "rewardIncrease", 1, 0, "方式一每级固定增加的基础经验"),
+                settings.amount(gain + "rewardLevelFactor", 1, 0, "方式二每级增加新等级乘以此系数的基础经验"),
+                settings.amount(gain + "rewardGrowthFactor", "1.5", 0, "方式三每级乘以上一级基础经验的倍率"));
             settings.appendComments(path);
             return new SkillConfig(upgrade, drops, cooldown, threshold, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeBase);
+                Map.copyOf(prices), healPrice, lifeBase, experienceGain);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
@@ -103,10 +110,14 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
         }
 
         int integer(String key, int fallback, int max, String description) {
-            entries.put(key, new Entry(Integer.toString(fallback), description + "，整数 0～" + max));
+            return integer(key, fallback, 0, max, description);
+        }
+
+        int integer(String key, int fallback, int min, int max, String description) {
+            entries.put(key, new Entry(Integer.toString(fallback), description + "，整数 " + min + "～" + max));
             try {
                 int value = Integer.parseInt(value(key, Integer.toString(fallback)).trim());
-                if (value >= 0 && value <= max) return value;
+                if (value >= min && value <= max) return value;
             } catch (NumberFormatException ignored) {}
             Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
             return fallback;
@@ -123,15 +134,21 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
         }
 
         java.math.BigDecimal amount(String key, int fallback, int min, String description) {
-            decimal(key, fallback, min, 1_000_000, description);
+            return amount(key, Integer.toString(fallback), min, description);
+        }
+
+        java.math.BigDecimal amount(String key, String fallback, int min, String description) {
+            entries.put(key, new Entry(fallback, description + "，范围 " + min + "～1000000"));
             try {
-                String raw = value(key, Integer.toString(fallback)).trim();
-                if (!raw.matches("\\+?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)")) return java.math.BigDecimal.valueOf(fallback);
-                var value = new java.math.BigDecimal(raw);
-                if (value.compareTo(java.math.BigDecimal.valueOf(min)) >= 0
-                        && value.compareTo(java.math.BigDecimal.valueOf(1_000_000)) <= 0) return value;
+                String raw = value(key, fallback).trim();
+                if (raw.matches("\\+?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)")) {
+                    var amount = new java.math.BigDecimal(raw);
+                    if (amount.compareTo(java.math.BigDecimal.valueOf(min)) >= 0
+                            && amount.compareTo(java.math.BigDecimal.valueOf(1_000_000)) <= 0) return amount;
+                }
             } catch (NumberFormatException ignored) {}
-            return java.math.BigDecimal.valueOf(fallback);
+            Skillcraft.LOGGER.warn("Invalid {}; using {}", key, fallback);
+            return new java.math.BigDecimal(fallback);
         }
 
         private String value(String key, String fallback) {
