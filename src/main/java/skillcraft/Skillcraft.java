@@ -36,6 +36,10 @@ public final class Skillcraft implements ModInitializer {
         config = SkillConfig.load();
         Attributes.ATTACK_DAMAGE.value().setSyncable(true);
         Creation.register();
+        FreeUpgrades.register();
+        PayloadTypeRegistry.serverboundPlay().register(SkillPackets.FreeUpgradeConfirmation.TYPE, SkillPackets.FreeUpgradeConfirmation.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SkillPackets.FreeUpgradeConfirmation.TYPE,
+            (confirmation, context) -> FreeUpgrades.confirm(context.player(), confirmation.phrase()));
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Action.TYPE, SkillPackets.Action.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Target.TYPE, SkillPackets.Target.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.CopyItem.TYPE, SkillPackets.CopyItem.CODEC);
@@ -118,7 +122,7 @@ public final class Skillcraft implements ModInitializer {
             state.toggle(skill);
         } else {
             int balance = Experience.balance(player);
-            int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier());
+            int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier(), FreeUpgrades.active(player));
             if (delta != 0) Experience.setBalance(player, balance + delta);
         }
         refreshSkill(player, skill);
@@ -129,7 +133,7 @@ public final class Skillcraft implements ModInitializer {
         if (!player.isAlive() || packet.skill() < 0 || packet.skill() >= SKILLS.length) return;
         Skill skill = SKILLS[packet.skill()];
         int balance = Experience.balance(player);
-        int delta = state(player).changeTo(skill, packet.level(), balance, config.upgradeMultiplier());
+        int delta = state(player).changeTo(skill, packet.level(), balance, config.upgradeMultiplier(), FreeUpgrades.active(player));
         if (delta != 0) Experience.setBalance(player, balance + delta);
         refreshSkill(player, skill);
         sync(player);
@@ -149,7 +153,9 @@ public final class Skillcraft implements ModInitializer {
             levels[skill.ordinal()] = state.level(skill);
             enabled[skill.ordinal()] = state.enabled(skill);
         }
-        ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player), config.upgradeMultiplier(), levels, enabled, state.immunityMask()));
+        boolean free = FreeUpgrades.active(player);
+        ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player),
+            free ? 0 : config.upgradeMultiplier(), levels, enabled, state.immunityMask(), FreeUpgrades.eligible(player), free));
     }
 
     private static void updateEffects(ServerPlayer player) {
@@ -204,6 +210,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

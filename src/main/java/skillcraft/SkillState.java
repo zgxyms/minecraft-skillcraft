@@ -12,6 +12,8 @@ public final class SkillState {
     public net.minecraft.world.item.ItemStack pendingCopies = net.minecraft.world.item.ItemStack.EMPTY;
     public long copiesRemaining;
     long lifeBufferReadyAt;
+    int freeUpgradeAccess;
+    boolean freeUpgradesEnabled;
     public boolean dropCopiesAutomatically;
     final ArrayDeque<Creation.DropBatch> worldCopies = new ArrayDeque<>();
 
@@ -60,6 +62,11 @@ public final class SkillState {
     }
 
     public int change(Skill skill, int operation, int balance, int multiplier) {
+        return change(skill, operation, balance, multiplier, false);
+    }
+
+    public int change(Skill skill, int operation, int balance, int multiplier, boolean free) {
+        if (free) multiplier = 0;
         List<Integer> costs = ledger(skill);
         int delta = 0;
         if (operation == 0 || operation == 1) {
@@ -72,8 +79,9 @@ public final class SkillState {
             }
         }
         if (operation == 2 || operation == 3) {
-            while (!costs.isEmpty() && (long) balance + delta + costs.getLast() <= Integer.MAX_VALUE) {
-                delta += removeLevel(skill, costs);
+            while (!costs.isEmpty() && (free || (long) balance + delta + costs.getLast() <= Integer.MAX_VALUE)) {
+                int paid = removeLevel(skill, costs);
+                if (!free) delta += paid;
                 if (operation == 2) break;
             }
         }
@@ -86,7 +94,12 @@ public final class SkillState {
     }
 
     public int changeTo(Skill skill, int target, int balance, int multiplier) {
+        return changeTo(skill, target, balance, multiplier, false);
+    }
+
+    public int changeTo(Skill skill, int target, int balance, int multiplier, boolean free) {
         if (target < 0 || target > skill.max) return 0;
+        if (free) multiplier = 0;
         List<Integer> costs = ledger(skill);
         int current = costs.size();
         if (target > current) {
@@ -97,7 +110,9 @@ public final class SkillState {
         }
 
         long refund = 0;
-        for (int index = target; index < current; index++) refund += costs.get(index);
+        if (!free) {
+            for (int index = target; index < current; index++) refund += costs.get(index);
+        }
         if (balance + refund > Integer.MAX_VALUE) return 0;
         while (costs.size() > target) removeLevel(skill, costs);
         return (int) refund;
@@ -128,6 +143,8 @@ public final class SkillState {
             }
         }
         data.putLong("life_buffer_ready_at", lifeBufferReadyAt);
+        data.putInt("free_upgrade_access", freeUpgradeAccess);
+        data.putBoolean("free_upgrades_enabled", freeUpgradesEnabled);
         data.putIntArray("immunity_choices", immunities.stream().mapToInt(Immunity::ordinal).toArray());
         for (Skill skill : Skill.values()) {
             data.putIntArray(skill.id(), ledger(skill).stream().mapToInt(Integer::intValue).toArray());
@@ -138,6 +155,8 @@ public final class SkillState {
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
         lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
+        freeUpgradeAccess = Math.clamp(data.getIntOr("free_upgrade_access", 0), -1, 1);
+        freeUpgradesEnabled = freeUpgradeAccess != -1 && data.getBooleanOr("free_upgrades_enabled", false);
         immunities.clear();
         worldCopies.clear();
         for (ValueInput entry : data.childrenListOrEmpty("world_copy_drops")) {
@@ -170,6 +189,8 @@ public final class SkillState {
 
     public void copyFrom(SkillState old) {
         lifeBufferReadyAt = old.lifeBufferReadyAt;
+        freeUpgradeAccess = old.freeUpgradeAccess;
+        freeUpgradesEnabled = old.freeUpgradesEnabled;
         immunities.clear();
         immunities.addAll(old.immunities);
         worldCopies.clear();
@@ -189,6 +210,7 @@ public final class SkillState {
         SkillState skillcraft$getState();
     }
 }
+
 
 
 

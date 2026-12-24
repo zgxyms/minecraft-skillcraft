@@ -110,6 +110,12 @@ final class SkillScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
+        if (click.button() == 0 && click.x() >= iconLeft() && click.x() < iconLeft() + 18
+                && click.y() >= 3 && click.y() < 21) {
+            SkillClient.send(0, 5);
+            minecraft.gui.setScreen(new FreeUpgradeScreen(this));
+            return true;
+        }
         if (click.button() == 1 && SkillClient.snapshot != null) {
             for (var entry : cards.entrySet()) {
                 if (entry.getValue().isMouseOver(click.x(), click.y())) {
@@ -143,7 +149,7 @@ final class SkillScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
         var data = SkillClient.snapshot;
-        int titleLeft = (width - font.width(title) - 22) / 2;
+        int titleLeft = iconLeft();
         graphics.blit(RenderPipelines.GUI_TEXTURED, ICON, titleLeft, 3, 0f, 0f, 18, 18, 128, 128, 128, 128);
         graphics.text(font, title, titleLeft + 22, 8, 0xFFFFFFFF);
         graphics.centeredText(font, data == null ? "正在同步技能…" : "经验点 " + data.experience() + "  ·  升级倍率 " + data.multiplier(),
@@ -151,6 +157,10 @@ final class SkillScreen extends Screen {
         graphics.centeredText(font, "点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
             width / 2, height - 37, 0xFFDDDDDD);
         super.extractRenderState(graphics, x, y, partialTick);
+    }
+
+    private int iconLeft() {
+        return (width - font.width(title) - 22) / 2;
     }
 
     @Override
@@ -192,6 +202,7 @@ final class SkillScreen extends Screen {
         }
     }
 }
+
 
 
 
