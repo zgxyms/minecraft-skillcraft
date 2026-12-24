@@ -16,7 +16,9 @@
     "AirSupplyMixin",
     "InstantMiningToolMixin",
     "AttributeLimitMixin",
-    "FluidTravelMixin"
+    "FluidTravelMixin",
+    "SkillFlightMixin",
+    "SkillFlightMovementMixin"
   ],
   "injectors": {
     "defaultRequire": 1

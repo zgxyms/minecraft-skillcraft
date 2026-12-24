@@ -11,6 +11,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 public final class SkillState {
     public net.minecraft.world.item.ItemStack pendingCopies = net.minecraft.world.item.ItemStack.EMPTY;
     public long copiesRemaining;
+    long lifeBufferReadyAt;
     public boolean dropCopiesAutomatically;
     final ArrayDeque<Creation.DropBatch> worldCopies = new ArrayDeque<>();
 
@@ -126,6 +127,7 @@ public final class SkillState {
                 entry.putLong("remaining", batch.remaining());
             }
         }
+        data.putLong("life_buffer_ready_at", lifeBufferReadyAt);
         data.putIntArray("immunity_choices", immunities.stream().mapToInt(Immunity::ordinal).toArray());
         for (Skill skill : Skill.values()) {
             data.putIntArray(skill.id(), ledger(skill).stream().mapToInt(Integer::intValue).toArray());
@@ -135,6 +137,7 @@ public final class SkillState {
 
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
+        lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
         immunities.clear();
         worldCopies.clear();
         for (ValueInput entry : data.childrenListOrEmpty("world_copy_drops")) {
@@ -166,6 +169,7 @@ public final class SkillState {
     }
 
     public void copyFrom(SkillState old) {
+        lifeBufferReadyAt = old.lifeBufferReadyAt;
         immunities.clear();
         immunities.addAll(old.immunities);
         worldCopies.clear();
@@ -185,6 +189,7 @@ public final class SkillState {
         SkillState skillcraft$getState();
     }
 }
+
 
 
 

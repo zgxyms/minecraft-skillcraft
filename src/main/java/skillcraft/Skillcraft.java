@@ -23,6 +23,10 @@ public final class Skillcraft implements ModInitializer {
     private static final Skill[] SKILLS = Skill.values();
     private static SkillConfig config;
     
+    static SkillConfig config() {
+        return config;
+    }
+
     public static int copyDropLimit() {
         return config.copyDropLimit();
     }
@@ -64,7 +68,7 @@ public final class Skillcraft implements ModInitializer {
                     || !attacker.isWithinEntityInteractionRange(target, 0)) return InteractionResult.PASS;
 
             if (target instanceof LivingEntity living) {
-                if (living instanceof ServerPlayer victim && revive(victim)) {
+                if (living instanceof ServerPlayer victim && preventInstantDeath(victim)) {
                     state(attacker).consume(Skill.INSTANT_KILL);
                     sync(attacker);
                     return InteractionResult.SUCCESS;
@@ -165,6 +169,15 @@ public final class Skillcraft implements ModInitializer {
         }
     }
 
+    private static boolean preventInstantDeath(ServerPlayer player) {
+        float saved = LifeBuffer.protect(player, 0);
+        if (saved > 0) {
+            player.setHealth(saved);
+            return true;
+        }
+        return revive(player);
+    }
+
     public static boolean revive(ServerPlayer player) {
         SkillState state = state(player);
         if (state.active(Skill.REVIVAL) == 0) return false;
@@ -191,6 +204,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

@@ -24,7 +24,9 @@ public enum Skill {
     CREATION(30, null, "无中生有"),
     REPAIR(100, null, "修复"),
     IMMUNITY(23, null, "免疫"),
-    PROJECTILE_POWER(256, null, "投射强击");
+    PROJECTILE_POWER(256, null, "投射强击"),
+    FLIGHT(20, null, "飞翔"),
+    LIFE_BUFFER(100, null, "生命缓冲");
 
     public final int max;
     public final Holder<MobEffect> effect;
@@ -40,6 +42,7 @@ public enum Skill {
         return name().toLowerCase(Locale.ROOT);
     }
 }
+
 
 
 

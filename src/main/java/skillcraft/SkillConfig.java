@@ -7,7 +7,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
-public record SkillConfig(int upgradeMultiplier, int copyDropLimit) {
+public record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownSeconds, int bufferThresholdPercent) {
     public static final int DEFAULT_COPY_DROP_LIMIT = 6400;
     private static final String UPGRADE_KEY = "upgradeExperienceMultiplier";
     private static final String DROP_KEY = "copyDropLimit";
@@ -24,14 +24,22 @@ public record SkillConfig(int upgradeMultiplier, int copyDropLimit) {
             try (var input = Files.newBufferedReader(path)) {
                 properties.load(input);
             }
-            if (!properties.containsKey(DROP_KEY)) {
-                Files.writeString(path, "\n# Maximum copy overflow dropped per batch (0-" + Integer.MAX_VALUE + ").\n"
-                    + DROP_KEY + "=" + DEFAULT_COPY_DROP_LIMIT + "\n", StandardOpenOption.APPEND);
-            }
+            addDefault(path, properties, DROP_KEY, DEFAULT_COPY_DROP_LIMIT);
+            addDefault(path, properties, "lifeBufferCooldownSeconds", 180);
+            addDefault(path, properties, "lifeBufferThresholdPercent", 10);
             return new SkillConfig(read(properties, UPGRADE_KEY, 1, 1024),
-                read(properties, DROP_KEY, DEFAULT_COPY_DROP_LIMIT, Integer.MAX_VALUE));
+                read(properties, DROP_KEY, DEFAULT_COPY_DROP_LIMIT, Integer.MAX_VALUE),
+                read(properties, "lifeBufferCooldownSeconds", 180, Integer.MAX_VALUE),
+                read(properties, "lifeBufferThresholdPercent", 10, 100));
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
+        }
+    }
+
+    private static void addDefault(java.nio.file.Path path, Properties properties, String key, int value)
+            throws IOException {
+        if (!properties.containsKey(key)) {
+            Files.writeString(path, "\n" + key + "=" + value + "\n", StandardOpenOption.APPEND);
         }
     }
 
@@ -46,3 +54,4 @@ public record SkillConfig(int upgradeMultiplier, int copyDropLimit) {
         return fallback;
     }
 }
+

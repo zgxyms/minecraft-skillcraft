@@ -19,12 +19,15 @@ public final class SkillClient implements ClientModInitializer {
             InputConstants.KEY_Y, KeyMapping.Category.register(Identifier.fromNamespaceAndPath("skillcraft", "skills"))));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.Snapshot.TYPE, (packet, context) -> {
             snapshot = packet;
+            int flight = Skill.FLIGHT.ordinal();
+            SkillFlight.clientLevel = packet.enabled()[flight] ? packet.levels()[flight] : 0;
             int excavation = Skill.EXCAVATION.ordinal();
             Skillcraft.clientExcavation = packet.enabled()[excavation] ? packet.levels()[excavation] : 0;
             Immunity.clientMask = packet.enabled()[Skill.IMMUNITY.ordinal()] ? packet.immunities() : 0;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             snapshot = null;
+            SkillFlight.clientLevel = 0;
             Skillcraft.clientExcavation = 0;
             Immunity.clientMask = 0;
         });
@@ -45,6 +48,7 @@ public final class SkillClient implements ClientModInitializer {
         }
     }
 }
+
 
 
 

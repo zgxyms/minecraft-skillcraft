@@ -38,6 +38,12 @@ abstract class PlayerMixin {
         return Skillcraft.scaleDamage(damage, source);
     }
 
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "actuallyHurt", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/player/Player;setHealth(F)V"), index = 0)
+    private float skillcraft$bufferHealth(float health) {
+        return (Object) this instanceof ServerPlayer player ? skillcraft.LifeBuffer.protect(player, health) : health;
+    }
+
     @Redirect(method = "getDestroySpeed", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/item/ItemStack;getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F"))
     private float skillcraft$virtualSpeed(ItemStack held, BlockState block) {
@@ -64,6 +70,7 @@ abstract class PlayerMixin {
         return Immunity.AIR_MINING.protects(player) || player.onGround();
     }
 }
+
 
 
 
