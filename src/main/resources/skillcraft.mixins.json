@@ -35,6 +35,7 @@
     "DustRenderStateMixin",
     "DustModelResolverMixin",
     "HighHealthHudMixin",
+    "HeatRayHudMixin",
     "WorldCopyInputMixin",
     "LavaVisionMixin",
     "DustFlightClientMixin"

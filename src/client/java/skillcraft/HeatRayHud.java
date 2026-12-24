@@ -8,8 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
-final class HeatRayHud {
-    private static final int RADIUS = 19;
+public final class HeatRayHud {
+    private static final double RADIUS = 4.6;
+    private static final int ARC_BOUNDS = 6;
     private static final long TICK_NANOS = 50_000_000L;
     private static final long EXPIRY_NANOS = 6 * TICK_NANOS;
     private static final List<ArcPixel> ARC = arcPixels();
@@ -45,21 +46,23 @@ final class HeatRayHud {
         return start + (target - start) * blend;
     }
 
-    private static void render(GuiGraphicsExtractor graphics) {
+    public static boolean isVisible() {
         var client = Minecraft.getInstance();
-        long now = System.nanoTime();
-        if (!visible || now - receivedAt >= EXPIRY_NANOS || !SkillBindings.heatRayHeld(client)
-                || !client.options.getCameraType().isFirstPerson()) return;
-        double remaining = fractionAt(now);
+        return visible && System.nanoTime() - receivedAt < EXPIRY_NANOS && SkillBindings.heatRayHeld(client)
+            && client.options.getCameraType().isFirstPerson();
+    }
+
+    private static void render(GuiGraphicsExtractor graphics) {
+        if (!isVisible()) return;
+        double remaining = fractionAt(System.nanoTime());
         int centerX = graphics.guiWidth() / 2;
-        int topY = graphics.guiHeight() / 2 + 11;
+        int topY = graphics.guiHeight() / 2 + 8;
         for (ArcPixel pixel : ARC) {
-            double lit = remaining == 0 ? 0 : Math.clamp(0.5 + (remaining - pixel.progress()) * Math.PI * RADIUS, 0, 1);
-            int alpha = (int) (pixel.coverage() * (70 + 175 * lit));
-            int red = (int) (117 + 138 * lit);
-            int green = (int) (76 + 112 * lit);
-            int blue = (int) (68 + 15 * lit);
-            int color = alpha << 24 | red << 16 | green << 8 | blue;
+            double lit = remaining == 0 || remaining == 1 ? remaining
+                : Math.clamp(0.5 + (remaining - pixel.progress()) * Math.PI * RADIUS, 0, 1);
+            int alpha = (int) (pixel.coverage() * (222 + 33 * lit));
+            int gray = (int) (21 + 234 * lit);
+            int color = alpha << 24 | gray * 0x010101;
             int x = centerX + pixel.x();
             int y = topY + pixel.y();
             graphics.fill(x, y, x + 1, y + 1, color);
@@ -68,11 +71,11 @@ final class HeatRayHud {
 
     private static List<ArcPixel> arcPixels() {
         var pixels = new ArrayList<ArcPixel>();
-        for (int y = 0; y <= RADIUS + 2; y++) {
-            for (int x = -RADIUS - 2; x <= RADIUS + 1; x++) {
+        for (int y = 0; y < ARC_BOUNDS; y++) {
+            for (int x = -ARC_BOUNDS; x < ARC_BOUNDS; x++) {
                 double px = x + 0.5;
                 double py = y + 0.5;
-                double coverage = Math.clamp(1.7 - Math.abs(Math.hypot(px, py) - RADIUS), 0, 1);
+                double coverage = Math.clamp(1.08 - Math.abs(Math.hypot(px, py) - RADIUS), 0, 1);
                 if (coverage > 0) {
                     double progress = 1 - Math.atan2(py, px) / Math.PI;
                     pixels.add(new ArcPixel(x, y, progress, coverage));
