@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import skillcraft.Creation;
 import skillcraft.SkillPackets;
+import skillcraft.SkillFlight;
 
 @Mixin(Minecraft.class)
 abstract class WorldCopyInputMixin {
@@ -49,6 +50,12 @@ abstract class WorldCopyInputMixin {
         if (DustFlight.canErase(player) && DustFlight.erasingChord(player)
                 && ClientPlayNetworking.canSend(SkillPackets.EraseTarget.TYPE)) {
             skillcraft$erase();
+            ci.cancel();
+            return;
+        }
+        if (SkillFlight.canBoost(player) && ClientPlayNetworking.canSend(SkillPackets.Action.TYPE)) {
+            rightClickDelay = 4;
+            ClientPlayNetworking.send(new SkillPackets.Action(0, SkillPackets.Action.FLIGHT_BOOST));
             ci.cancel();
             return;
         }

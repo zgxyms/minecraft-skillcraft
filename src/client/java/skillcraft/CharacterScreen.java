@@ -61,7 +61,7 @@ final class CharacterScreen extends Screen {
     }
 
     private int panelTop() {
-        return Math.max(30, (height - 154) / 2);
+        return Math.max(30, (height - 166) / 2);
     }
 
     @Override
@@ -82,7 +82,7 @@ final class CharacterScreen extends Screen {
         int panelWidth = panelWidth();
         int left = (width - panelWidth) / 2;
         int top = panelTop();
-        int bottom = Math.min(height - 5, top + 157);
+        int bottom = Math.min(height - 5, top + 169);
         int portraitWidth = panelWidth >= 240 ? 76 : 48;
         int contentLeft = left + portraitWidth + 17;
         int right = left + panelWidth - 10;
@@ -106,18 +106,23 @@ final class CharacterScreen extends Screen {
             details(graphics, player, "最大生命", Attributes.MAX_HEALTH, mouseX, mouseY);
         }
         attribute(graphics, player, "攻击伤害", Attributes.ATTACK_DAMAGE, contentLeft, right, top + 46, mouseX, mouseY);
-        attribute(graphics, player, "攻击速度", Attributes.ATTACK_SPEED, contentLeft, right, top + 58, mouseX, mouseY);
-        attribute(graphics, player, "护甲", Attributes.ARMOR, contentLeft, right, top + 70, mouseX, mouseY);
-        attribute(graphics, player, "盔甲韧性", Attributes.ARMOR_TOUGHNESS, contentLeft, right, top + 82, mouseX, mouseY);
-        attribute(graphics, player, "移动速度", Attributes.MOVEMENT_SPEED, contentLeft, right, top + 94, mouseX, mouseY);
-        attribute(graphics, player, "幸运", Attributes.LUCK, contentLeft, right, top + 106, mouseX, mouseY);
-        metric(graphics, "经验等级", Integer.toString(player.experienceLevel), contentLeft, right, top + 118);
         var snapshot = SkillClient.snapshot;
-        if (snapshot != null) {
-            int damage = Skill.DAMAGE.ordinal();
-            int level = snapshot.enabled()[damage] ? snapshot.levels()[damage] : 0;
-            metric(graphics, "伤害倍率", level == 0 ? "×1" : "×" + snapshot.damageBase() + "^" + level, contentLeft, right, top + 130);
-        }
+        int damageIndex = Skill.DAMAGE.ordinal();
+        int damageLevel = snapshot != null && snapshot.enabled()[damageIndex] ? snapshot.levels()[damageIndex] : 0;
+        double multiplier = snapshot == null ? 1 : Math.pow(snapshot.damageBase(), damageLevel);
+        double attack = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        String predicted = snapshot == null ? "—" : number(Skillcraft.applyDamageMultiplier(
+            (float) attack, snapshot.damageBase(), damageLevel));
+        metric(graphics, "减免前预估伤害", predicted, contentLeft, right, top + 58);
+
+        attribute(graphics, player, "攻击速度", Attributes.ATTACK_SPEED, contentLeft, right, top + 70, mouseX, mouseY);
+        attribute(graphics, player, "护甲", Attributes.ARMOR, contentLeft, right, top + 82, mouseX, mouseY);
+        attribute(graphics, player, "盔甲韧性", Attributes.ARMOR_TOUGHNESS, contentLeft, right, top + 94, mouseX, mouseY);
+        attribute(graphics, player, "移动速度", Attributes.MOVEMENT_SPEED, contentLeft, right, top + 106, mouseX, mouseY);
+        attribute(graphics, player, "幸运", Attributes.LUCK, contentLeft, right, top + 118, mouseX, mouseY);
+        metric(graphics, "经验等级", Integer.toString(player.experienceLevel), contentLeft, right, top + 130);
+        metric(graphics, "伤害倍率", snapshot == null ? "—" : "×" + (Double.isFinite(multiplier)
+            ? number(multiplier) : number(snapshot.damageBase()) + "^" + damageLevel), contentLeft, right, top + 142);
         graphics.centeredText(font, title, width / 2, 11, 0xFFE3F5F3);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }

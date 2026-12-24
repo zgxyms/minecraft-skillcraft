@@ -64,6 +64,7 @@ public final class Skillcraft implements ModInitializer {
                     updateEffects(player);
                     Immunity.tick(player);
                     if (repairTick) Repair.tick(player);
+                    tickExperienceGain(player);
                     Creation.restorePreview(player);
                 }
             }
@@ -111,6 +112,10 @@ public final class Skillcraft implements ModInitializer {
                 player.setHealth(player.getMaxHealth());
             }
             sync(player);
+            return;
+        }
+        if (action.operation() == SkillPackets.Action.FLIGHT_BOOST) {
+            SkillFlight.boost(player);
             return;
         }
         if (action.operation() == SkillPackets.Action.TELEPORT) {
@@ -258,6 +263,19 @@ public final class Skillcraft implements ModInitializer {
         return true;
     }
 
+    static void tickExperienceGain(ServerPlayer player) {
+        var state = state(player);
+        int level = state.active(Skill.EXPERIENCE_GAIN);
+        if (level == 0 || player.isSpectator()) return;
+        if (++state.experienceGainTicks < 1200) return;
+        state.experienceGainTicks = 0;
+        int points = Math.min(level, Integer.MAX_VALUE - Experience.balance(player));
+        if (points > 0) {
+            player.giveExperiencePoints(points);
+            sync(player);
+        }
+    }
+
     public static float projectileDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile
                 && source.getEntity() instanceof ServerPlayer owner) {
@@ -270,9 +288,14 @@ public final class Skillcraft implements ModInitializer {
         return (int) Math.min(Integer.MAX_VALUE, Math.max((long) skillLevel * itemLevel, (long) skillLevel + itemLevel));
     }
 
+    public static float applyDamageMultiplier(float damage, double base, int level) {
+        if (!(damage > 0)) return damage;
+        return (float) Math.min(Float.MAX_VALUE, damage * Math.pow(base, level));
+    }
+
     public static float scaleDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && source.getEntity() instanceof ServerPlayer attacker) {
-            return (float) Math.min(Float.MAX_VALUE, damage * Math.pow(config.damageBase(), state(attacker).active(Skill.DAMAGE)));
+            return applyDamageMultiplier(damage, config.damageBase(), state(attacker).active(Skill.DAMAGE));
         }
         return damage;
     }

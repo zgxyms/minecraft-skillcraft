@@ -16,7 +16,7 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
                    Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
-        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT};
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN};
 
     int maxLevel(Skill skill) {
         return maxLevels.getOrDefault(skill, skill.max);

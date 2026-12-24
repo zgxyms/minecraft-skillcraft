@@ -13,6 +13,7 @@ public final class SkillState {
     public long copiesRemaining;
     long lifeBufferReadyAt;
     int miningMode;
+    int experienceGainTicks;
     long pendingRefund;
     int dustLocks;
     int immunityLocks;
@@ -196,6 +197,7 @@ public final class SkillState {
             }
         }
         data.putInt("mining_mode", miningMode);
+        data.putInt("experience_gain_ticks", experienceGainTicks);
         data.putLong("life_buffer_ready_at", lifeBufferReadyAt);
         data.putLong("pending_refund", pendingRefund);
         data.putInt("dust_locks", dustLocks);
@@ -212,6 +214,7 @@ public final class SkillState {
 
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
+        experienceGainTicks = Math.clamp(data.getIntOr("experience_gain_ticks", 0), 0, 1199);
         miningMode = Math.clamp(data.getIntOr("mining_mode", 0), 0, 2);
         lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
         freeUpgradeAccess = Math.clamp(data.getIntOr("free_upgrade_access", 0), -1, 1);
@@ -256,6 +259,7 @@ public final class SkillState {
 
     public void copyFrom(SkillState old) {
         miningMode = old.miningMode;
+        experienceGainTicks = old.experienceGainTicks;
         lifeBufferReadyAt = old.lifeBufferReadyAt;
         pendingRefund = old.pendingRefund;
         dustLocks = old.dustLocks;
