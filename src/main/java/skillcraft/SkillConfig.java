@@ -14,9 +14,9 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                    double damageBase, double projectilePerLevel, double healthPerLevel,
                    int revivalResistanceLevel, int revivalResistanceSeconds,
                    Map<Skill, Integer> maxLevels, Map<Skill, Integer> upgradeMultipliers,
-                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor, SkillTiming timing, HeatRay.Settings heatRay) {
+                   Map<Skill, UpgradePrice> prices, int healPrice, double lifeBase, ExperienceGain experienceGain, double damageReductionFactor, SkillTiming timing, HeatRay.Settings heatRay, BlockRules blockRules, HeatRay.Growth entityReach, HeatRay.Growth blockReach) {
     private static final Skill[] CONFIGURABLE_MAX = {Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER,
-        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION, Skill.COOLDOWN_REDUCTION, Skill.DROP_MULTIPLIER, Skill.HEAT_RAY};
+        Skill.INSTANT_KILL, Skill.HEALTH, Skill.REVIVAL, Skill.FORTUNE, Skill.LOOTING, Skill.LIFE_MULTIPLIER, Skill.TELEPORT, Skill.EXPERIENCE_GAIN, Skill.DAMAGE_REDUCTION, Skill.COOLDOWN_REDUCTION, Skill.DROP_MULTIPLIER, Skill.HEAT_RAY, Skill.ENTITY_REACH, Skill.BLOCK_REACH};
 
     int maxLevel(Skill skill) {
         return maxLevels.getOrDefault(skill, skill.max);
@@ -31,9 +31,12 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
     }
 
     static SkillConfig load() {
-        var path = FabricLoader.getInstance().getConfigDir().resolve("skillcraft.properties");
+        var root = FabricLoader.getInstance().getConfigDir();
+        var path = root.resolve("skillcraft/skillcraft.properties");
         try {
             Files.createDirectories(path.getParent());
+            var legacy = root.resolve("skillcraft.properties");
+            if (!Files.exists(path) && Files.isRegularFile(legacy)) Files.copy(legacy, path);
             var properties = new Properties();
             if (Files.exists(path)) {
                 try (var input = Files.newBufferedReader(path)) {
@@ -92,11 +95,15 @@ record SkillConfig(int upgradeMultiplier, int copyDropLimit, int bufferCooldownS
                 growth(settings, ray + "damage", 5, 5, "每刻伤害"),
                 settings.flag(ray + "capacityScalesWithLevel", "使用额度是否随等级增长"),
                 growth(settings, ray + "capacity", 30, 1, "使用额度（秒）"),
-                settings.decimal(ray + "blockHardnessMultiplier", 20, 1, 1_000_000, "普通方块硬度换算为热射线血量的倍率"));
+                settings.decimal(ray + "blockHardnessMultiplier", 20, 0, 1_000_000, "普通方块硬度换算为热射线血量的倍率"),
+                settings.decimal(ray + "unbreakableBlockHealth", 30000, 1, Integer.MAX_VALUE, "原版不可破坏方块的默认热射线血量"));
+            var entityReach = growth(settings, "skill.entity_reach.distance", 1, 1, "实体交互距离加成");
+            var blockReach = growth(settings, "skill.block_reach.distance", 1, 1, "方块交互距离加成");
             settings.appendComments(path);
             return new SkillConfig(upgrade, drops, cooldown, price, redeemMultiplier, strength, damage, projectile,
                 health, resistance, seconds, Map.copyOf(maxLevels), Map.copyOf(multipliers),
-                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction, timing, heatRay);
+                Map.copyOf(prices), healPrice, lifeBase, experienceGain, reduction, timing, heatRay, BlockRules.load(path.resolveSibling("block-rules.properties")),
+                entityReach, blockReach);
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }

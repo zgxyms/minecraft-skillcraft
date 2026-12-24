@@ -80,8 +80,7 @@ final class TargetLevelScreen extends Screen {
             int requested = pendingLevel;
             pendingLevel = -1;
             if (data.levels()[skill.ordinal()] == requested) {
-                if (skill == Skill.IMMUNITY && requested > previousLevel) parent.openImmunity();
-                else onClose();
+                onClose();
             }
         } else if (++waitTicks >= 40) {
             pendingLevel = -1;

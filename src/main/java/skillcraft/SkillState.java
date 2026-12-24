@@ -15,10 +15,13 @@ public final class SkillState {
     long lifeBufferImmuneUntil;
     int repairTicks;
     int miningMode;
+    net.minecraft.core.BlockPos impactBlock;
+    net.minecraft.world.phys.Vec3 recentImpactMotion = net.minecraft.world.phys.Vec3.ZERO;
+    long recentImpactTick = Long.MIN_VALUE;
+    net.minecraft.server.level.ServerLevel recentImpactWorld;
     int experienceGainTicks;
     long pendingRefund;
     int dustLocks;
-    int immunityLocks;
     private final EnumMap<Skill, Integer> restrictions = new EnumMap<>(Skill.class);
     int freeUpgradeAccess;
     boolean freeUpgradesEnabled;
@@ -28,25 +31,15 @@ public final class SkillState {
     record AppliedEffect(net.minecraft.world.effect.MobEffectInstance effect, int amplifier) {}
     final java.util.Map<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>, AppliedEffect> skillEffects = new java.util.HashMap<>();
     net.minecraft.world.effect.MobEffectInstance immunityVision;
-    private final List<Immunity> immunities = new ArrayList<>();
 
     public int immunityMask() {
         int mask = 0;
-        for (Immunity option : immunities) mask |= option.bit();
+        for (Immunity option : Immunity.OPTIONS) if (immune(option)) mask |= option.bit();
         return mask;
     }
 
     public boolean immune(Immunity option) {
-        return enabled(Skill.IMMUNITY) && immunities.contains(option);
-    }
-
-    public void selectImmunity(Immunity option, boolean selected) {
-        if (locked(Skill.IMMUNITY) || (immunityLocks & option.bit()) != 0) return;
-        if (!selected) {
-            immunities.remove(option);
-        } else if (!immunities.contains(option) && immunities.size() < level(Skill.IMMUNITY)) {
-            immunities.add(option);
-        }
+        return active(option.skill()) > 0;
     }
 
     private final EnumMap<Skill, List<Integer>> payments = new EnumMap<>(Skill.class);
@@ -90,20 +83,10 @@ public final class SkillState {
     void restrict(Skill skill, int firstLockedLevel) {
         if (firstLockedLevel == 0) restrictions.remove(skill);
         else restrictions.put(skill, firstLockedLevel);
-        if (skill == Skill.IMMUNITY && firstLockedLevel == 0) immunityLocks = 0;
         if (firstLockedLevel > 0) {
             var costs = ledger(skill);
             int max = maxLevel(skill);
             while (costs.size() > max) pendingRefund += removeLevel(skill, costs);
-        }
-    }
-
-    void lockImmunity(Immunity option, boolean lock) {
-        if (lock) {
-            immunityLocks |= option.bit();
-            immunities.remove(option);
-        } else {
-            immunityLocks &= ~option.bit();
         }
     }
 
@@ -184,7 +167,6 @@ public final class SkillState {
     }
 
     private int removeLevel(Skill skill, List<Integer> costs) {
-        if (skill == Skill.IMMUNITY && !immunities.isEmpty()) immunities.removeLast();
         return costs.removeLast();
     }
 
@@ -195,7 +177,7 @@ public final class SkillState {
     public void save(ValueOutput root) {
         ValueOutput data = root.child("skillcraft");
         multipliedDrops.save(data);
-        data.putInt("heat_ray_used_ticks", heatRay.usedTicks);
+        data.putDouble("heat_ray_used_ticks", heatRay.usedTicks);
         if (copiesRemaining > 0) {
             data.putLong("copies_remaining", copiesRemaining);
             data.putBoolean("drop_copies", dropCopiesAutomatically);
@@ -216,10 +198,8 @@ public final class SkillState {
         data.putInt("repair_ticks", repairTicks);
         data.putLong("pending_refund", pendingRefund);
         data.putInt("dust_locks", dustLocks);
-        data.putInt("immunity_locks", immunityLocks);
         data.putInt("free_upgrade_access", freeUpgradeAccess);
         data.putBoolean("free_upgrades_enabled", freeUpgradesEnabled);
-        data.putIntArray("immunity_choices", immunities.stream().mapToInt(Immunity::ordinal).toArray());
         for (Skill skill : Skill.values()) {
             data.putIntArray(skill.id(), ledger(skill).stream().mapToInt(Integer::intValue).toArray());
             data.putBoolean(skill.id() + "_enabled", !disabled.contains(skill));
@@ -230,7 +210,7 @@ public final class SkillState {
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
         multipliedDrops.load(data);
-        heatRay.usedTicks = Math.max(0, data.getIntOr("heat_ray_used_ticks", 0));
+        heatRay.usedTicks = Math.max(0, data.getDoubleOr("heat_ray_used_ticks", 0));
         experienceGainTicks = Math.clamp(data.getIntOr("experience_gain_ticks", 0), 0, 1199);
         miningMode = Math.clamp(data.getIntOr("mining_mode", 0), 0, 2);
         lifeBufferReadyAt = Math.max(0, data.getLongOr("life_buffer_ready_at", 0));
@@ -240,9 +220,7 @@ public final class SkillState {
         freeUpgradesEnabled = freeUpgradeAccess != -1 && data.getBooleanOr("free_upgrades_enabled", false);
         pendingRefund = Math.max(0, data.getLongOr("pending_refund", 0));
         dustLocks = data.getIntOr("dust_locks", 0);
-        immunityLocks = data.getIntOr("immunity_locks", 0);
         restrictions.clear();
-        immunities.clear();
         worldCopies.clear();
         for (ValueInput entry : data.childrenListOrEmpty("world_copy_drops")) {
             var item = entry.read("item", net.minecraft.world.item.ItemStack.CODEC)
@@ -269,12 +247,35 @@ public final class SkillState {
             }
             if (!data.getBooleanOr(savedId + "_enabled", skill.enabledByDefault())) disabled.add(skill);
         }
+        data.getIntArray("immunity").ifPresent(costs -> migrateImmunities(data, costs));
+    }
+
+    private void migrateImmunities(ValueInput data, int[] costs) {
         int[] choices = data.getIntArray("immunity_choices").orElseGet(() -> new int[0]);
+        boolean enabled = data.getBooleanOr("immunity_enabled", true);
+        boolean locked = data.getIntOr("immunity_restriction", 0) == -1;
+        int locks = data.getIntOr("immunity_locks", 0);
+        var oldChoices = EnumSet.noneOf(Immunity.class);
+        int paid = 0;
         for (int id : choices) {
-            if (immunities.size() == level(Skill.IMMUNITY)) break;
+            if (paid >= costs.length) break;
             if (id < 0 || id >= Immunity.OPTIONS.length) continue;
             Immunity option = Immunity.OPTIONS[id];
-            if ((immunityLocks & option.bit()) == 0 && !immunities.contains(option)) immunities.add(option);
+            if (!oldChoices.add(option)) continue;
+            Skill skill = option.skill();
+            int cost = Math.max(0, costs[paid++]);
+            var ledger = ledger(skill);
+            if (ledger.isEmpty()) ledger.add(cost);
+            else {
+                long merged = (long) ledger.getFirst() + cost;
+                ledger.set(0, (int) Math.min(merged, Integer.MAX_VALUE));
+                pendingRefund += Math.max(0, merged - Integer.MAX_VALUE);
+            }
+            if (!enabled) disabled.add(skill);
+        }
+        while (paid < costs.length) pendingRefund += Math.max(0, costs[paid++]);
+        for (Immunity option : Immunity.OPTIONS) {
+            if (locked || (locks & option.bit()) != 0) restrictions.put(option.skill(), -1);
         }
     }
 
@@ -288,13 +289,10 @@ public final class SkillState {
         repairTicks = old.repairTicks;
         pendingRefund = old.pendingRefund;
         dustLocks = old.dustLocks;
-        immunityLocks = old.immunityLocks;
         restrictions.clear();
         restrictions.putAll(old.restrictions);
         freeUpgradeAccess = old.freeUpgradeAccess;
         freeUpgradesEnabled = old.freeUpgradesEnabled;
-        immunities.clear();
-        immunities.addAll(old.immunities);
         worldCopies.clear();
         for (var batch : old.worldCopies) {
             worldCopies.addLast(new Creation.DropBatch(batch.item().copy(), batch.remaining()));

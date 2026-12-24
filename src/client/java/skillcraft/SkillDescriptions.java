@@ -36,17 +36,24 @@ final class SkillDescriptions {
                 + (active == 0 ? "未生效" : "×" + active) + "。";
             case EXCAVATION -> "空手或持物可获得对应工具能力。1–5 级为木、石、铁、钻石、下界合金；6 级瞬间挖掘并可取得基岩。当前生效：" + active + " 级。";
             case REPAIR -> "每 " + seconds(data.repairInterval()) + " 秒修复双手中耐久物品，恢复其最大耐久的生效等级百分比，向上取整。当前最多修复：" + Math.min(100, active) + "%。";
-            case IMMUNITY -> "每级增加一个可选名额，在免疫设置中增选或取消。当前已选 " + selected + " 项。降级撤销最近一次选择。";
             case LIFE_MULTIPLIER -> "将最大生命值乘以 " + data.lifeBase() + " 的生效等级次方。";
             case TELEPORT -> "按快捷键朝准星指向的位置瞬移，无冷却，成功后获得 1 秒缓降。当前最大距离："
                 + TeleportSkill.range(active) + " 格。";
+            case NORMAL_MINING -> "取消水下和悬空的挖掘惩罚，完全免疫挖掘疲劳。";
+            case DISGUISE -> "生物视你为同类。受到你的攻击时，按原版规则反击。";
+            case FLUID_WALK -> "在流体表面行走，按 Shift 可沉入流体。";
+            case ENTITY_REACH -> "增加实体触摸、交互和攻击距离。";
+            case BLOCK_REACH -> "增加方块交互距离。";
+            case DISARM -> "你击杀的生物必定掉落正在装备的物品，保留原有数据。";
+            case SAVAGE_IMPACT -> "移动速度达到方块对应的门槛时，将其撞碎并按精准采集掉落。";
             case SMELT_SILK -> "用快捷键在无效果、自动熔炼和精准采集之间切换。";
             case DROP_MULTIPLIER -> "主动丢弃物品时，掉落数量乘以 2 的生效等级次方，按物品堆叠上限拆分。当前：×2^" + active + "。";
             case HEAT_RAY -> "按住绑定键发射热射线。每刻尝试伤害沿途实体，穿过流体，并持续挖掘命中的方块。"
                 + "当前每刻基础伤害 " + AttributeDetails.number(data.heatRayDamage())
                 + " 点，先加投射强击，再乘伤害倍率，实体和方块均生效。连续发射额度 " + seconds(data.heatRayCapacity()) + " 秒。默认每级增加 5 点每刻基础伤害。"
-                + "停用射线时，每休息 1 秒恢复 1 秒额度。松开按键、移开准星或耗尽额度时，方块挖掘进度清零。";
+                + "停止发射后恢复额度，恢复速度受冷却变短影响。松开按键、移开准星或耗尽额度时，方块挖掘进度清零。";
             case CREATION -> "用浮世之尘合成或 Shift＋右键复制。以单件物品为基数并保留数据。当前产出：×" + (1L << (active + 1)) + "。";
+            default -> immunity(Immunity.valueOf(skill.name().substring("IMMUNITY_".length())));
         };
     }
 

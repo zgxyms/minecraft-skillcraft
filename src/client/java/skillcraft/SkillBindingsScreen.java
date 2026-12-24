@@ -32,14 +32,14 @@ final class SkillBindingsScreen extends Screen {
             buttons[i] = addRenderableWidget(Button.builder(Component.empty(), button -> {
                 recording = index;
                 captured.clear();
-                message = index == SkillBindings.HEAT_RAY
+                message = SkillBindings.optional(index)
                     ? "按住组合键再松开。Delete 清除，Esc 取消。"
                     : "按住要绑定的键，再松开其中一个。Esc 取消。";
                 updateLabels();
             }).bounds((width - buttonWidth) / 2, height / 2 - 49 + i * 24, buttonWidth, 20).build());
         }
         addRenderableWidget(Button.builder(Component.literal("返回"), button -> onClose())
-            .bounds(width / 2 - 44, Math.min(height - 24, height / 2 + 60), 88, 20).build());
+            .bounds(width / 2 - 44, Math.min(height - 24, height / 2 + 78), 88, 20).build());
         updateLabels();
     }
 
@@ -57,7 +57,7 @@ final class SkillBindingsScreen extends Screen {
             recording = -1;
             message = "";
             updateLabels();
-        } else if (recording == SkillBindings.HEAT_RAY && captured.isEmpty() && key.key() == GLFW.GLFW_KEY_DELETE) {
+        } else if (SkillBindings.optional(recording) && captured.isEmpty() && key.key() == GLFW.GLFW_KEY_DELETE) {
             save(Set.of());
             recording = -1;
             updateLabels();

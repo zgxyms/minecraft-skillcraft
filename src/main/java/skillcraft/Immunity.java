@@ -46,6 +46,13 @@ public enum Immunity {
         this.effect = effect;
     }
 
+    public Skill skill() {
+        return switch (this) {
+            case MINING_FATIGUE, WATER_MINING, AIR_MINING -> Skill.NORMAL_MINING;
+            default -> Skill.valueOf("IMMUNITY_" + name());
+        };
+    }
+
     public int bit() {
         return 1 << ordinal();
     }

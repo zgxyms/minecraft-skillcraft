@@ -15,29 +15,44 @@ import org.lwjgl.glfw.GLFW;
 
 final class SkillBindings {
     static final int HEAT_RAY = 3;
-    static final String[] IDS = {"menu", "teleport", "mining_mode", "heat_ray"};
-    static final String[] LABELS = {"打开技能界面", "瞬移", "切换熔炼/精准", "释放热射线"};
-    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_UNKNOWN};
+    static final int SAVAGE_IMPACT = 4;
+    static final String[] IDS = {"menu", "teleport", "mining_mode", "heat_ray", "savage_impact"};
+    static final String[] LABELS = {"打开技能界面", "瞬移", "切换熔炼/精准", "释放热射线", "切换野蛮冲击"};
+    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN};
+    static boolean optional(int binding) {
+        return DEFAULTS[binding] == GLFW.GLFW_KEY_UNKNOWN;
+    }
+
     private final List<Set<Integer>> chords = new java.util.ArrayList<>();
     private final boolean[] wasDown = new boolean[IDS.length];
     private final int[] pending = new int[IDS.length];
     private final Path file;
 
     SkillBindings(Path gameDirectory) {
-        file = gameDirectory.resolve("config/skillcraft-keybinds.properties");
+        file = gameDirectory.resolve("config/skillcraft/skillcraft-keybinds.properties");
+        Path legacy = gameDirectory.resolve("config/skillcraft-keybinds.properties");
+        Path source = Files.isRegularFile(file) ? file : legacy;
         var saved = new Properties();
         try {
-            if (Files.exists(file)) {
-                try (var reader = Files.newBufferedReader(file)) {
+            if (Files.exists(source)) {
+                try (var reader = Files.newBufferedReader(source)) {
                     saved.load(reader);
                 }
             }
         } catch (IOException | IllegalArgumentException failure) {
             SkillClient.LOGGER.warn("Could not read {}", file, failure);
         }
+        if (source.equals(legacy) && Files.isRegularFile(legacy) && !Files.exists(file)) {
+            try {
+                Files.createDirectories(file.getParent());
+                Files.copy(legacy, file);
+            } catch (IOException failure) {
+                SkillClient.LOGGER.warn("Could not migrate Skillcraft bindings", failure);
+            }
+        }
         var oldKeys = new Properties();
         Path options = gameDirectory.resolve("options.txt");
-        if (!Files.exists(file) && Files.isRegularFile(options)) {
+        if (!Files.exists(source) && Files.isRegularFile(options)) {
             try (var lines = Files.lines(options)) {
                 lines.filter(line -> line.startsWith("key_key.skillcraft.")).forEach(line -> {
                     int colon = line.indexOf(':');
@@ -126,7 +141,7 @@ final class SkillBindings {
             : screen == null ? IDS.length : screen instanceof SkillScreen ? 1 : 0;
         int actions = evaluate(down, active);
         boolean rayHeld = active == IDS.length && down[HEAT_RAY] && !longerDown(down, active, HEAT_RAY);
-        for (int i = 0; i < HEAT_RAY; i++) {
+        for (int i = 0; i < IDS.length; i++) {
             if ((actions & (1 << i)) != 0) SkillClient.runBinding(client, i);
         }
         SkillClient.updateHeatRay(client, rayHeld && client.gui.screen() == null);

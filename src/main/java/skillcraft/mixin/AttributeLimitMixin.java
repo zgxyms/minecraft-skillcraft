@@ -18,7 +18,9 @@ abstract class AttributeLimitMixin {
         AttributeInstance instance = (AttributeInstance) (Object) this;
         Holder<Attribute> type = instance.getAttribute();
         var id = type.equals(Attributes.MAX_HEALTH) ? SkillAttributes.HEALTH
-            : type.equals(Attributes.ATTACK_DAMAGE) ? SkillAttributes.STRENGTH : null;
+            : type.equals(Attributes.ATTACK_DAMAGE) ? SkillAttributes.STRENGTH
+            : type.equals(Attributes.ENTITY_INTERACTION_RANGE) ? SkillAttributes.ENTITY_REACH
+            : type.equals(Attributes.BLOCK_INTERACTION_RANGE) ? SkillAttributes.BLOCK_REACH : null;
         var contribution = id == null ? null : instance.getModifier(id);
         var life = type.equals(Attributes.MAX_HEALTH) ? instance.getModifier(SkillAttributes.LIFE_MULTIPLIER) : null;
         double factor = life == null ? 1 : 1 + life.amount();

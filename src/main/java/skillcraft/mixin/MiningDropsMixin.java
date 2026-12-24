@@ -26,6 +26,7 @@ abstract class MiningDropsMixin {
             BlockEntity blockEntity, Entity miner, ItemInstance tool) {
         var original = Block.getDrops(state, level, pos, blockEntity, miner, tool);
         if (!(miner instanceof ServerPlayer player) || !level.getGameRules().get(GameRules.BLOCK_DROPS)) return original;
+        if (skillcraft.SavageImpact.breaking(player, pos)) return original;
         int mode = MiningMode.active(player);
         if (mode == 0) return original;
         List<ItemStack> drops = new ArrayList<>();

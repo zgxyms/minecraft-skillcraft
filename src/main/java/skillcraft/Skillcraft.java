@@ -105,6 +105,12 @@ public final class Skillcraft implements ModInitializer {
     }
 
     public static int clientExcavation;
+    public static boolean clientFluidWalk;
+
+    public static boolean fluidWalk(net.minecraft.world.entity.player.Player player) {
+        return player instanceof ServerPlayer server ? state(server).active(Skill.FLUID_WALK) > 0
+            : player.isLocalPlayer() && clientFluidWalk;
+    }
 
     public static SkillState state(ServerPlayer player) {
         return ((SkillState.Owner) player).skillcraft$getState();
@@ -152,14 +158,6 @@ public final class Skillcraft implements ModInitializer {
             sync(player);
             return;
         }
-        if (action.operation() == 7 || action.operation() == 8) {
-            if (player.isAlive() && action.skill() >= 0 && action.skill() < Immunity.OPTIONS.length) {
-                state(player).selectImmunity(Immunity.OPTIONS[action.skill()], action.operation() == 7);
-                Immunity.tick(player);
-                sync(player);
-            }
-            return;
-        }
         if (!player.isAlive() || action.skill() < 0 || action.skill() >= SKILLS.length) return;
         Skill skill = SKILLS[action.skill()];
         SkillState state = state(player);
@@ -196,10 +194,11 @@ public final class Skillcraft implements ModInitializer {
     }
 
     static void refreshSkill(ServerPlayer player, Skill skill) {
-        if (skill == Skill.IMMUNITY) Immunity.tick(player);
+        if (skill.binary()) Immunity.tick(player);
         if (skill.effect != null) updateEffects(player);
         if (skill == Skill.CREATION) Creation.refreshFor(player);
-        if (skill == Skill.STRENGTH || skill == Skill.HEALTH || skill == Skill.LIFE_MULTIPLIER) SkillAttributes.apply(player);
+        if (skill == Skill.STRENGTH || skill == Skill.HEALTH || skill == Skill.LIFE_MULTIPLIER
+                || skill == Skill.ENTITY_REACH || skill == Skill.BLOCK_REACH) SkillAttributes.apply(player);
     }
 
     public static void sync(ServerPlayer player) {
@@ -225,7 +224,7 @@ public final class Skillcraft implements ModInitializer {
         }
         ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player),
             free ? 0 : config.upgradeMultiplier(), levels, enabled, maxima, configuredMaxima, multipliers, locked,
-            state.immunityMask(), state.immunityLocks, FreeUpgrades.eligible(player), free,
+            state.immunityMask(), FreeUpgrades.eligible(player), free,
             state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),
             config.revivalResistanceSeconds(), config.healPrice(), config.lifeBase(), nextPrices,

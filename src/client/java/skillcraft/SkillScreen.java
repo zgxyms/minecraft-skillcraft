@@ -19,21 +19,23 @@ final class SkillScreen extends Screen {
     private static final Skill[] SKILLS = {
         Skill.STRENGTH, Skill.PROJECTILE_POWER, Skill.DAMAGE, Skill.REVIVAL, Skill.INSTANT_KILL,
         Skill.HEALTH, Skill.LIFE_MULTIPLIER, Skill.LIFE_BUFFER, Skill.RESILIENCE, Skill.CREATION,
-        Skill.DAMAGE_REDUCTION, Skill.IMMUNITY, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
+        Skill.DAMAGE_REDUCTION, Skill.FLIGHT, Skill.REPAIR, Skill.EXPERIENCE,
         Skill.SPEED, Skill.JUMP, Skill.HASTE, Skill.FORTUNE, Skill.LOOTING,
         Skill.EXCAVATION, Skill.TELEPORT, Skill.SMELT_SILK, Skill.EXPERIENCE_GAIN, Skill.COOLDOWN_REDUCTION,
-        Skill.DROP_MULTIPLIER, Skill.HEAT_RAY
+        Skill.DROP_MULTIPLIER, Skill.HEAT_RAY, Skill.ENTITY_REACH, Skill.BLOCK_REACH
     };
     private final EnumMap<Skill, SkillCard> cards = new EnumMap<>(Skill.class);
     private Button dust;
     private Button forgotten;
     private InputWithModifiers input;
     private final SkillScreen parent;
-    private final int[] pages = new int[3];
+    private final boolean binaryPage;
+    private final int[] pages = new int[4];
     private List<List<Skill>> displayedGroups = List.of();
     private static final int MAIN = 0;
     private static final int DISABLED = 1;
     private static final int LOCKED = 2;
+    private static final int BINARY = 3;
     private static final int CARD_STEP = 31;
     private static final int TITLE_Y = 29;
     private static final int GRID_Y = 66;
@@ -42,27 +44,31 @@ final class SkillScreen extends Screen {
     private double scrollRemainder;
 
     SkillScreen() {
-        this(null);
+        this(null, false);
     }
 
-    private SkillScreen(SkillScreen parent) {
-        super(Component.literal(parent == null ? "技能专精" : "停用与锁定"));
+    private SkillScreen(SkillScreen parent, boolean binaryPage) {
+        super(Component.literal(parent == null ? "技能专精" : binaryPage ? "技能启停" : "停用与锁定"));
         this.parent = parent;
+        this.binaryPage = binaryPage;
     }
 
     private static List<List<Skill>> groupSkills(SkillPackets.Snapshot data) {
         var main = new ArrayList<Skill>();
         var disabled = new ArrayList<Skill>();
         var locked = new ArrayList<Skill>();
+        var binary = new ArrayList<Skill>();
         if (data != null) {
             for (Skill skill : SKILLS) {
+                if (skill.binary()) continue;
                 int id = skill.ordinal();
                 if (data.locked()[id]) locked.add(skill);
                 else if (data.enabled()[id]) main.add(skill);
                 else disabled.add(skill);
             }
         }
-        return List.of(main, disabled, locked);
+        if (data != null) for (Skill skill : Skill.values()) if (skill.binary()) binary.add(skill);
+        return List.of(main, disabled, locked, binary);
     }
 
     @Override
@@ -74,6 +80,11 @@ final class SkillScreen extends Screen {
         if (parent != null) {
             addRenderableWidget(Button.builder(Component.literal("返回"), clicked -> onClose())
                 .bounds(6, 6, 45, 20).build());
+            if (binaryPage) {
+                addGrid(BINARY, Math.clamp(width / 70, 2, 6), 6, width - 12, GRID_Y);
+                updateButtons();
+                return;
+            }
             int split = width / 2;
             addGrid(DISABLED, 3, 6, split - 12, GRID_Y + 12);
             addGrid(LOCKED, 3, split + 6, width - split - 12, GRID_Y + 12);
@@ -86,13 +97,13 @@ final class SkillScreen extends Screen {
             .bounds(34, 6, 24, 20).build());
         forgotten = addRenderableWidget(Button.builder(Component.literal("遗"), clicked -> SkillClient.send(0, 9))
             .bounds(62, 6, 24, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("免疫设置"), clicked -> openImmunity())
+        addRenderableWidget(Button.builder(Component.literal("技能启停"), clicked -> openImmunity())
             .bounds(width - 61, 6, 55, 20).build());
         addRenderableWidget(Button.builder(Component.literal("键位设置"), clicked ->
             minecraft.gui.setScreen(new SkillBindingsScreen(this, SkillClient.bindings)))
             .bounds(width - 120, 6, 55, 20).build());
         addRenderableWidget(Button.builder(Component.literal("停用与锁定"), clicked ->
-            minecraft.gui.setScreen(new SkillScreen(this)))
+            minecraft.gui.setScreen(new SkillScreen(this, false)))
             .bounds(width - 190, 6, 66, 20).build());
         addGrid(MAIN, 6, 6, width - 12, GRID_Y);
         updateButtons();
@@ -122,7 +133,7 @@ final class SkillScreen extends Screen {
     }
 
     void openImmunity() {
-        minecraft.gui.setScreen(new ImmunityScreen(this));
+        minecraft.gui.setScreen(new SkillScreen(this, true));
     }
 
     private void changePage(int group, int direction) {
@@ -137,11 +148,6 @@ final class SkillScreen extends Screen {
             if (input.hasAltDown()) operation = 4;
             else if (input.hasControlDown()) operation = input.hasShiftDown() ? 3 : 2;
             else if (input.hasShiftDown()) operation = 1;
-        }
-        if (skill == Skill.IMMUNITY && operation <= 1) {
-            SkillClient.send(skill.ordinal(), operation);
-            openImmunity();
-            return;
         }
         SkillClient.send(skill.ordinal(), operation);
     }
@@ -162,7 +168,7 @@ final class SkillScreen extends Screen {
             int max = data.maxima()[id];
             boolean locked = data.locked()[id];
             int configuredMax = data.configuredMaxima()[id];
-            button.setLevel(level, configuredMax, data.enabled()[id]);
+            button.setLevel(level, configuredMax, data.enabled()[id], locked);
             String status = locked ? "管理员已锁定" : data.enabled()[id] ? "已启用" : "已停用";
             String cost = locked ? "禁止升降级" : level >= max ? "已达等级上限"
                 : "升一级需要 " + data.nextPrices()[id] + " 点经验";
@@ -259,9 +265,11 @@ final class SkillScreen extends Screen {
             graphics.text(font, title, titleLeft + 22, TITLE_Y + 5, 0xFFFFFFFF);
         } else {
             graphics.centeredText(font, title, width / 2, TITLE_Y + 5, 0xFFFFFFFF);
-            int split = width / 2;
-            drawPanel(graphics, DISABLED, "停用技能", 4, split - 2);
-            drawPanel(graphics, LOCKED, "锁定技能", split + 2, width - 4);
+            if (!binaryPage) {
+                int split = width / 2;
+                drawPanel(graphics, DISABLED, "停用技能", 4, split - 2);
+                drawPanel(graphics, LOCKED, "锁定技能", split + 2, width - 4);
+            }
         }
         graphics.centeredText(font, data == null ? "正在同步技能…" : "经验点 " + data.experience() + "  ·  升级倍率 " + data.multiplier(),
             width / 2, TITLE_Y + 21, 0xFFB9D6FF);
@@ -304,9 +312,9 @@ final class SkillScreen extends Screen {
             levelText = "… / " + skill.max;
         }
 
-        void setLevel(int level, int max, boolean enabled) {
-            this.enabled = enabled;
-            levelText = level + " / " + max;
+        void setLevel(int level, int max, boolean enabled, boolean locked) {
+            this.enabled = enabled && (!skill.binary() || level > 0);
+            levelText = level + " / " + max + (skill.binary() ? (locked ? " · 锁定" : this.enabled ? " · 开启" : " · 关闭") : "");
             setMessage(Component.literal(skill.title + " " + levelText));
         }
 

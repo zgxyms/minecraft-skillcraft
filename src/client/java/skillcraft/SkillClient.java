@@ -27,7 +27,9 @@ public final class SkillClient implements ClientModInitializer {
             SkillFlight.clientLevel = packet.enabled()[flight] ? packet.levels()[flight] : 0;
             int excavation = Skill.EXCAVATION.ordinal();
             Skillcraft.clientExcavation = packet.enabled()[excavation] ? packet.levels()[excavation] : 0;
-            Immunity.clientMask = packet.enabled()[Skill.IMMUNITY.ordinal()] ? packet.immunities() : 0;
+            Immunity.clientMask = packet.immunities();
+            int fluidWalk = Skill.FLUID_WALK.ordinal();
+            Skillcraft.clientFluidWalk = packet.enabled()[fluidWalk] && packet.levels()[fluidWalk] > 0;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             snapshot = null;
@@ -39,6 +41,7 @@ public final class SkillClient implements ClientModInitializer {
             SkillFlight.clientLevel = 0;
             Skillcraft.clientExcavation = 0;
             Immunity.clientMask = 0;
+            Skillcraft.clientFluidWalk = false;
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (bindings == null) bindings = new SkillBindings(client.gameDirectory.toPath());
@@ -70,6 +73,10 @@ public final class SkillClient implements ClientModInitializer {
                 client.gui.setScreen(new SkillScreen());
             }
         } else if (client.gui.screen() == null) {
+            if (binding == SkillBindings.SAVAGE_IMPACT) {
+                send(Skill.SAVAGE_IMPACT.ordinal(), 4);
+                return;
+            }
             send(0, switch (binding) {
                 case 1 -> SkillPackets.Action.TELEPORT;
                 default -> SkillPackets.Action.MINING_MODE;

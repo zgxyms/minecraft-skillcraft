@@ -25,6 +25,14 @@ public final class MiningMode {
         int mode = active(player);
         if (mode == 0) return tool;
         if (tool.isEmpty() && mode != 2) return tool;
+        return tool(player, tool, mode);
+    }
+
+    public static ItemStack silkTool(ServerPlayer player) {
+        return tool(player, ItemStack.EMPTY, 2);
+    }
+
+    private static ItemStack tool(ServerPlayer player, ItemStack tool, int mode) {
         var copy = tool.isEmpty() ? new ItemStack(Items.STICK) : tool.copy();
         var enchantments = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         EnchantmentHelper.updateEnchantments(copy, values -> {

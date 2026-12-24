@@ -41,16 +41,6 @@ final class SkillCommands {
                 restrict(context.getSource(), EntityArgument.getPlayer(context, "player"), skill,
                     IntegerArgumentType.getInteger(context, "level"))));
         }
-        if (skill == Skill.IMMUNITY) {
-            for (Immunity option : Immunity.OPTIONS) {
-                node.then(Commands.literal(option.name().toLowerCase(java.util.Locale.ROOT)).executes(context -> {
-                    var player = EntityArgument.getPlayer(context, "player");
-                    Skillcraft.state(player).lockImmunity(option, lock);
-                    Skillcraft.refreshSkill(player, Skill.IMMUNITY);
-                    return complete(context.getSource(), player, option.title, lock);
-                }));
-            }
-        }
         return node;
     }
 

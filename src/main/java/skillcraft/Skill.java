@@ -21,7 +21,6 @@ public enum Skill {
     EXCAVATION(6, null, "挖掘"),
     CREATION(30, null, "无中生有"),
     REPAIR(100, null, "修复"),
-    IMMUNITY(27, null, "免疫"),
     PROJECTILE_POWER(1000, null, "投射强击"),
     FLIGHT(20, null, "飞翔"),
     LIFE_BUFFER(100, null, "生命缓冲"),
@@ -32,7 +31,42 @@ public enum Skill {
     DAMAGE_REDUCTION(100, null, "伤害减免"),
     COOLDOWN_REDUCTION(50, null, "冷却变短"),
     DROP_MULTIPLIER(10, null, "掉落倍率"),
-    HEAT_RAY(1000, null, "热射线");
+    HEAT_RAY(1000, null, "热射线"),
+    IMMUNITY_SLOWNESS(1, null, "免疫缓慢"),
+    IMMUNITY_INSTANT_DAMAGE(1, null, "免疫瞬间伤害"),
+    IMMUNITY_NAUSEA(1, null, "免疫反胃"),
+    IMMUNITY_BLINDNESS(1, null, "免疫失明"),
+    IMMUNITY_HUNGER(1, null, "免疫饥饿"),
+    IMMUNITY_WEAKNESS(1, null, "免疫虚弱"),
+    IMMUNITY_POISON(1, null, "免疫中毒"),
+    IMMUNITY_WITHER(1, null, "免疫凋零"),
+    IMMUNITY_LEVITATION(1, null, "免疫飘浮"),
+    IMMUNITY_UNLUCK(1, null, "免疫霉运"),
+    IMMUNITY_DARKNESS(1, null, "免疫黑暗"),
+    IMMUNITY_WIND_CHARGED(1, null, "免疫蓄风"),
+    IMMUNITY_WEAVING(1, null, "免疫盘丝"),
+    IMMUNITY_OOZING(1, null, "免疫渗浆"),
+    IMMUNITY_INFESTED(1, null, "免疫虫蚀"),
+    IMMUNITY_FALL(1, null, "免疫掉落伤害"),
+    IMMUNITY_BREATHING(1, null, "免疫水下呼吸"),
+    IMMUNITY_NIGHT_VISION(1, null, "免疫夜视"),
+    IMMUNITY_LAVA_VISION(1, null, "免疫岩浆夜视"),
+    IMMUNITY_FLUID_FREEDOM(1, null, "免疫流体无碍"),
+    IMMUNITY_FIRE(1, null, "免疫火焰"),
+    IMMUNITY_KNOCKBACK(1, null, "免疫击退"),
+    IMMUNITY_EXPLOSION_KNOCKBACK(1, null, "免疫爆炸击退"),
+    IMMUNITY_FREEZING(1, null, "免疫冻伤"),
+    NORMAL_MINING(1, null, "正常挖掘"),
+    DISGUISE(1, null, "伪装"),
+    FLUID_WALK(1, null, "流体行走"),
+    ENTITY_REACH(100, null, "远近手α"),
+    BLOCK_REACH(100, null, "远近手β"),
+    DISARM(1, null, "强制缴械"),
+    SAVAGE_IMPACT(1, null, "野蛮冲击");
+
+    public boolean binary() {
+        return max == 1;
+    }
 
     boolean enabledByDefault() {
         return switch (this) {

@@ -16,7 +16,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 public final class HeatRay {
-    private static final double UNBREAKABLE_HEALTH = 30_000;
     private static final double BEAM_RADIUS = 0.08;
 
     private HeatRay() {}
@@ -32,7 +31,7 @@ public final class HeatRay {
         }
     }
 
-    record Settings(Growth damage, boolean capacityScales, Growth capacity, double hardnessMultiplier) {
+    record Settings(Growth damage, boolean capacityScales, Growth capacity, double hardnessMultiplier, double unbreakableHealth) {
         float hitDamage(int level) {
             return (float) Math.min(Float.MAX_VALUE, damage.value(level));
         }
@@ -52,7 +51,7 @@ public final class HeatRay {
     }
 
     static final class Session {
-        int usedTicks;
+        double usedTicks;
         private ServerLevel inputWorld;
         private long inputExpires;
         private boolean exhausted;
@@ -87,13 +86,13 @@ public final class HeatRay {
         if (!held || level <= 0 || !player.isAlive() || player.isSpectator()) {
             session.inputWorld = null;
             session.exhausted = false;
-            if (session.usedTicks > 0) session.usedTicks--;
+            recover(state, session, capacity);
             clearCrack(player, session);
             return;
         }
         if (session.exhausted || session.usedTicks >= capacity) {
             session.exhausted = true;
-            if (session.usedTicks > 0) session.usedTicks--;
+            recover(state, session, capacity);
             clearCrack(player, session);
             sendCharge(player, 0, capacity);
             return;
@@ -103,11 +102,21 @@ public final class HeatRay {
         float boosted = Skillcraft.addProjectilePower(settings.hitDamage(level), state);
         float damage = Skillcraft.applyDamageMultiplier(boosted, Skillcraft.config().damageBase(), state.active(Skill.DAMAGE));
         fire(player, session, settings, damage);
-        sendCharge(player, capacity - session.usedTicks, capacity);
+        sendCharge(player, (int) Math.ceil(Math.max(0, capacity - session.usedTicks)), capacity);
         if (session.usedTicks >= capacity) {
             session.exhausted = true;
             clearCrack(player, session);
         }
+    }
+
+    private static void recover(SkillState state, Session session, int capacity) {
+        if (session.usedTicks <= 0) return;
+        if (capacity <= 0) {
+            session.usedTicks = Math.max(0, session.usedTicks - 1);
+            return;
+        }
+        long ticks = Skillcraft.config().timing().scaleTicks(capacity, state.active(Skill.COOLDOWN_REDUCTION));
+        session.usedTicks = Math.max(0, session.usedTicks - (double) capacity / ticks);
     }
 
     private static void sendCharge(ServerPlayer player, int remaining, int capacity) {
@@ -170,7 +179,8 @@ public final class HeatRay {
             session.blockState = block;
         }
         float hardness = block.getDestroySpeed(world, pos);
-        double health = hardness < 0 ? UNBREAKABLE_HEALTH : Math.max(1, Math.ceil(hardness * settings.hardnessMultiplier()));
+        double fallback = hardness < 0 ? settings.unbreakableHealth() : Math.max(1, Math.ceil(hardness * settings.hardnessMultiplier()));
+        double health = Skillcraft.config().blockRules().health(block, fallback);
         session.progress += damage;
         if (session.progress >= health) {
             clearCrack(player, session);

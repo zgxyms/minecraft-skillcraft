@@ -16,10 +16,17 @@ public final class SkillAttributes {
     private static final Identifier KNOCKBACK = Identifier.fromNamespaceAndPath("skillcraft", "knockback_immunity");
     private static final Identifier EXPLOSION_KNOCKBACK = Identifier.fromNamespaceAndPath("skillcraft", "explosion_knockback_immunity");
 
+    public static final Identifier ENTITY_REACH = Identifier.fromNamespaceAndPath("skillcraft", "entity_reach");
+    public static final Identifier BLOCK_REACH = Identifier.fromNamespaceAndPath("skillcraft", "block_reach");
+
     private SkillAttributes() {}
 
     public static void apply(ServerPlayer player) {
         var skills = Skillcraft.state(player);
+        set(player, Attributes.ENTITY_INTERACTION_RANGE, ENTITY_REACH,
+            Math.min(Integer.MAX_VALUE, Skillcraft.config().entityReach().value(skills.active(Skill.ENTITY_REACH))));
+        set(player, Attributes.BLOCK_INTERACTION_RANGE, BLOCK_REACH,
+            Math.min(Integer.MAX_VALUE, Skillcraft.config().blockReach().value(skills.active(Skill.BLOCK_REACH))));
         set(player, Attributes.ATTACK_DAMAGE, STRENGTH, skills.active(Skill.STRENGTH) * Skillcraft.config().strengthPerLevel());
         set(player, Attributes.MAX_HEALTH, HEALTH, skills.active(Skill.HEALTH) * Skillcraft.config().healthPerLevel());
         double multiplier = Math.min(Float.MAX_VALUE, Math.pow(Skillcraft.config().lifeBase(), skills.active(Skill.LIFE_MULTIPLIER)));

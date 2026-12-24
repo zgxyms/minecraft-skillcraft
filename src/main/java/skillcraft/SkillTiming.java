@@ -9,7 +9,7 @@ import java.util.Map;
 final class SkillTiming {
     private static final BigDecimal MINIMUM_SECONDS = new BigDecimal("0.100");
     private final BigDecimal factor;
-    private final Map<Integer, ArrayList<BigDecimal>> intervals = new HashMap<>();
+    private final Map<Long, ArrayList<BigDecimal>> intervals = new HashMap<>();
 
     SkillTiming(BigDecimal factor) {
         this.factor = factor;
@@ -20,8 +20,12 @@ final class SkillTiming {
     }
 
     long ticks(int seconds, int level) {
-        if (seconds == 0 || level == 0 || factor.compareTo(BigDecimal.ONE) == 0) return (long) seconds * 20;
-        var series = intervals.computeIfAbsent(seconds, initial -> new ArrayList<>(java.util.List.of(BigDecimal.valueOf(initial))));
+        return scaleTicks((long) seconds * 20, level);
+    }
+
+    long scaleTicks(long ticks, int level) {
+        if (ticks == 0 || level == 0 || factor.compareTo(BigDecimal.ONE) == 0) return ticks;
+        var series = intervals.computeIfAbsent(ticks, initial -> new ArrayList<>(java.util.List.of(BigDecimal.valueOf(initial).divide(BigDecimal.valueOf(20)))));
         while (series.size() <= level) {
             BigDecimal last = series.getLast();
             if (last.compareTo(MINIMUM_SECONDS) <= 0) return 2;
