@@ -73,8 +73,8 @@ public final class SkillClient implements ClientModInitializer {
                 client.gui.setScreen(new SkillScreen());
             }
         } else if (client.gui.screen() == null) {
-            if (binding == SkillBindings.SAVAGE_IMPACT) {
-                send(Skill.SAVAGE_IMPACT.ordinal(), 4);
+            if (binding >= SkillBindings.TOGGLE_START) {
+                send(binding - SkillBindings.TOGGLE_START, 4);
                 return;
             }
             send(0, switch (binding) {

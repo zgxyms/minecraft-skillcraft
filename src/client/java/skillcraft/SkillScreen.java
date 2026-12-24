@@ -39,6 +39,8 @@ final class SkillScreen extends Screen {
     private static final int CARD_STEP = 31;
     private static final int TITLE_Y = 29;
     private static final int GRID_Y = 66;
+    private static final int BINARY_GRID_Y = 33;
+    private static final int BINARY_ROWS = 7;
     private int ticks;
     private Skill scrollSkill;
     private double scrollRemainder;
@@ -81,7 +83,7 @@ final class SkillScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal("返回"), clicked -> onClose())
                 .bounds(6, 6, 45, 20).build());
             if (binaryPage) {
-                addGrid(BINARY, Math.clamp(width / 70, 2, 6), 6, width - 12, GRID_Y);
+                addGrid(BINARY, Math.clamp(width / 70, 2, 6), 6, width - 12, BINARY_GRID_Y);
                 updateButtons();
                 return;
             }
@@ -111,7 +113,9 @@ final class SkillScreen extends Screen {
 
     private void addGrid(int group, int columns, int x, int gridWidth, int top) {
         List<Skill> skills = displayedGroups.get(group);
-        int rows = Math.max(1, (height - top - 41) / CARD_STEP);
+        int rows = binaryPage ? BINARY_ROWS : Math.max(1, (height - top - 41) / CARD_STEP);
+        int step = binaryPage ? Math.clamp((height - top - 41) / BINARY_ROWS, 12, CARD_STEP) : CARD_STEP;
+        int cardHeight = Math.min(27, step - 3);
         int pageSize = columns * rows;
         int pageCount = Math.max(1, (skills.size() + pageSize - 1) / pageSize);
         int page = pages[group] = Math.clamp(pages[group], 0, pageCount - 1);
@@ -120,7 +124,7 @@ final class SkillScreen extends Screen {
         for (int i = 0; i < pageSize && page * pageSize + i < skills.size(); i++) {
             Skill skill = skills.get(page * pageSize + i);
             var button = new SkillCard(skill, left + (i % columns) * (buttonWidth + 4),
-                top + (i / columns) * CARD_STEP, buttonWidth);
+                top + (i / columns) * step, buttonWidth, cardHeight);
             cards.put(skill, addRenderableWidget(button));
         }
         if (pageCount > 1) {
@@ -264,7 +268,7 @@ final class SkillScreen extends Screen {
             graphics.blit(RenderPipelines.GUI_TEXTURED, ICON, titleLeft, TITLE_Y, 0f, 0f, 18, 18, 128, 128, 128, 128);
             graphics.text(font, title, titleLeft + 22, TITLE_Y + 5, 0xFFFFFFFF);
         } else {
-            graphics.centeredText(font, title, width / 2, TITLE_Y + 5, 0xFFFFFFFF);
+            graphics.centeredText(font, title, width / 2, binaryPage ? 6 : TITLE_Y + 5, 0xFFFFFFFF);
             if (!binaryPage) {
                 int split = width / 2;
                 drawPanel(graphics, DISABLED, "停用技能", 4, split - 2);
@@ -272,7 +276,7 @@ final class SkillScreen extends Screen {
             }
         }
         graphics.centeredText(font, data == null ? "正在同步技能…" : "经验点 " + data.experience() + "  ·  升级倍率 " + data.multiplier(),
-            width / 2, TITLE_Y + 21, 0xFFB9D6FF);
+            width / 2, binaryPage ? 18 : TITLE_Y + 21, 0xFFB9D6FF);
         graphics.centeredText(font, "滚轮升降级 · 点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
             width / 2, height - 37, 0xFFDDDDDD);
         super.extractRenderState(graphics, x, y, partialTick);
@@ -306,8 +310,8 @@ final class SkillScreen extends Screen {
         private String levelText;
         private boolean enabled;
 
-        SkillCard(Skill skill, int x, int y, int width) {
-            super(x, y, width, 27, Component.literal(skill.title), pressed -> use(skill), DEFAULT_NARRATION);
+        SkillCard(Skill skill, int x, int y, int width, int height) {
+            super(x, y, width, height, Component.literal(skill.title), pressed -> use(skill), DEFAULT_NARRATION);
             this.skill = skill;
             levelText = "… / " + skill.max;
         }
@@ -322,8 +326,9 @@ final class SkillScreen extends Screen {
         protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             extractDefaultSprite(graphics);
             int center = getX() + getWidth() / 2;
-            drawLine(graphics, skill.title, center, getY() + 5, enabled ? 0xFFFFFFFF : 0xFFAAAAAA);
-            drawLine(graphics, levelText, center, getY() + 15, enabled ? 0xFFB9D6FF : 0xFFAAAAAA);
+            int textTop = getY() + Math.max(0, (getHeight() - 18) / 2);
+            drawLine(graphics, skill.title, center, textTop, enabled ? 0xFFFFFFFF : 0xFFAAAAAA);
+            drawLine(graphics, levelText, center, textTop + 9, enabled ? 0xFFB9D6FF : 0xFFAAAAAA);
         }
 
         private void drawLine(GuiGraphicsExtractor graphics, String text, int center, int y, int color) {

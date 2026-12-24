@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
@@ -15,17 +16,23 @@ import org.lwjgl.glfw.GLFW;
 
 final class SkillBindings {
     static final int HEAT_RAY = 3;
-    static final int SAVAGE_IMPACT = 4;
-    static final String[] IDS = {"menu", "teleport", "mining_mode", "heat_ray", "savage_impact"};
-    static final String[] LABELS = {"打开技能界面", "瞬移", "切换熔炼/精准", "释放热射线", "切换野蛮冲击"};
-    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_UNKNOWN, GLFW.GLFW_KEY_UNKNOWN};
+    static final String[] IDS = {"menu", "teleport", "mining_mode", "heat_ray"};
+    static final String[] LABELS = {"打开技能界面", "瞬移", "切换熔炼/精准", "释放热射线"};
+    private static final int[] DEFAULTS = {GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_J, GLFW.GLFW_KEY_UNKNOWN};
+    static final int TOGGLE_START = IDS.length;
+    private static final Skill[] SKILLS = Skill.values();
+    private static final int BINDING_COUNT = TOGGLE_START + SKILLS.length;
+
+    private static String key(int binding) {
+        return binding < TOGGLE_START ? IDS[binding] : "toggle." + SKILLS[binding - TOGGLE_START].id();
+    }
     static boolean optional(int binding) {
-        return DEFAULTS[binding] == GLFW.GLFW_KEY_UNKNOWN;
+        return binding >= TOGGLE_START || DEFAULTS[binding] == GLFW.GLFW_KEY_UNKNOWN;
     }
 
     private final List<Set<Integer>> chords = new java.util.ArrayList<>();
-    private final boolean[] wasDown = new boolean[IDS.length];
-    private final int[] pending = new int[IDS.length];
+    private final boolean[] wasDown = new boolean[BINDING_COUNT];
+    private final int[] pending = new int[BINDING_COUNT];
     private final Path file;
 
     SkillBindings(Path gameDirectory) {
@@ -65,9 +72,12 @@ final class SkillBindings {
         if (!saved.containsKey("teleport") && saved.containsKey("hook_fire"))
             saved.setProperty("teleport", saved.getProperty("hook_fire"));
         if (oldKeys.containsKey("hook_fire")) oldKeys.setProperty("teleport", oldKeys.getProperty("hook_fire"));
-        for (int i = 0; i < IDS.length; i++) {
-            int fallback = DEFAULTS[i];
-            String previous = oldKeys.getProperty(IDS[i]);
+        if (!saved.containsKey("toggle.savage_impact") && saved.containsKey("savage_impact")) {
+            saved.setProperty("toggle.savage_impact", saved.getProperty("savage_impact"));
+        }
+        for (int i = 0; i < BINDING_COUNT; i++) {
+            int fallback = optional(i) ? GLFW.GLFW_KEY_UNKNOWN : DEFAULTS[i];
+            String previous = oldKeys.getProperty(key(i));
             if (previous != null) {
                 try {
                     var key = InputConstants.getKey(previous);
@@ -76,7 +86,7 @@ final class SkillBindings {
                     }
                 } catch (IllegalArgumentException ignored) {}
             }
-            chords.add(read(saved.getProperty(IDS[i]), fallback));
+            chords.add(read(saved.getProperty(key(i)), fallback));
         }
     }
 
@@ -104,17 +114,17 @@ final class SkillBindings {
     }
 
     boolean conflict(int index, Set<Integer> keys) {
-        for (int i = 0; i < IDS.length; i++) {
-            if (i != index && chords.get(i).equals(keys)) return true;
+        for (int i = 0; i < BINDING_COUNT; i++) {
+            if (!keys.isEmpty() && i != index && chords.get(i).equals(keys)) return true;
         }
         return false;
     }
 
     void bind(int index, Set<Integer> keys) throws IOException {
         var values = new Properties();
-        for (int i = 0; i < IDS.length; i++) {
+        for (int i = 0; i < BINDING_COUNT; i++) {
             var chord = i == index ? keys : chords.get(i);
-            values.setProperty(IDS[i], chord.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+            values.setProperty(key(i), chord.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
         }
         Files.createDirectories(file.getParent());
         Path temporary = Files.createTempFile(file.getParent(), "skillcraft-keys", ".tmp");
@@ -130,19 +140,19 @@ final class SkillBindings {
     }
 
     void tick(Minecraft client) {
-        boolean[] down = new boolean[IDS.length];
+        boolean[] down = new boolean[BINDING_COUNT];
         long window = client.getWindow().handle();
-        for (int i = 0; i < IDS.length; i++) {
+        for (int i = 0; i < BINDING_COUNT; i++) {
             down[i] = client.isWindowActive() && !chords.get(i).isEmpty() && chords.get(i).stream().allMatch(
                 key -> GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS);
         }
         Screen screen = client.gui.screen();
         int active = client.player == null || !client.isWindowActive() ? 0
-            : screen == null ? IDS.length : screen instanceof SkillScreen ? 1 : 0;
-        int actions = evaluate(down, active);
-        boolean rayHeld = active == IDS.length && down[HEAT_RAY] && !longerDown(down, active, HEAT_RAY);
-        for (int i = 0; i < IDS.length; i++) {
-            if ((actions & (1 << i)) != 0) SkillClient.runBinding(client, i);
+            : screen == null ? BINDING_COUNT : screen instanceof SkillScreen ? 1 : 0;
+        BitSet actions = evaluate(down, active);
+        boolean rayHeld = active == BINDING_COUNT && down[HEAT_RAY] && !longerDown(down, active, HEAT_RAY);
+        for (int i = actions.nextSetBit(0); i >= 0; i = actions.nextSetBit(i + 1)) {
+            SkillClient.runBinding(client, i);
         }
         SkillClient.updateHeatRay(client, rayHeld && client.gui.screen() == null);
     }
@@ -159,10 +169,11 @@ final class SkillBindings {
         return client.gui.screen() == null && client.isWindowActive() && SkillClient.heatRayHeld;
     }
 
-    int evaluate(boolean[] down, int active) {
-        int actions = 0;
+    BitSet evaluate(boolean[] down, int active) {
+        var actions = new BitSet(BINDING_COUNT);
         Arrays.fill(pending, active, pending.length, 0);
         for (int i = 0; i < active; i++) {
+            if (chords.get(i).isEmpty()) continue;
             boolean hasLongerBinding = false;
             boolean longerDown = false;
             for (int j = 0; j < active; j++) {
@@ -177,7 +188,7 @@ final class SkillBindings {
             }
             if (i == HEAT_RAY) continue;
             if (down[i] && !wasDown[i]) pending[i] = hasLongerBinding ? 3 : 1;
-            if (pending[i] > 0 && --pending[i] == 0) actions |= 1 << i;
+            if (pending[i] > 0 && --pending[i] == 0) actions.set(i);
         }
         System.arraycopy(down, 0, wasDown, 0, down.length);
         return actions;

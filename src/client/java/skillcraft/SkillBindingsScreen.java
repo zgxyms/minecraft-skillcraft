@@ -1,7 +1,9 @@
 package skillcraft;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -13,41 +15,91 @@ import org.lwjgl.glfw.GLFW;
 final class SkillBindingsScreen extends Screen {
     private final Screen parent;
     private final SkillBindings bindings;
-    private final Button[] buttons = new Button[SkillBindings.IDS.length];
+    private final Map<Integer, Button> buttons = new LinkedHashMap<>();
+    private final boolean toggles;
+    private int page;
     private final Set<Integer> captured = new LinkedHashSet<>();
     private int recording = -1;
     private String message = "";
 
     SkillBindingsScreen(Screen parent, SkillBindings bindings) {
-        super(Component.literal("技能键位设置"));
+        this(parent, bindings, false);
+    }
+
+    private SkillBindingsScreen(Screen parent, SkillBindings bindings, boolean toggles) {
+        super(Component.literal(toggles ? "启停键位" : "技能键位设置"));
         this.parent = parent;
         this.bindings = bindings;
+        this.toggles = toggles;
     }
 
     @Override
     protected void init() {
-        int buttonWidth = Math.min(width - 16, 300);
-        for (int i = 0; i < buttons.length; i++) {
-            int index = i;
-            buttons[i] = addRenderableWidget(Button.builder(Component.empty(), button -> {
-                recording = index;
-                captured.clear();
-                message = SkillBindings.optional(index)
-                    ? "按住组合键再松开。Delete 清除，Esc 取消。"
-                    : "按住要绑定的键，再松开其中一个。Esc 取消。";
-                updateLabels();
-            }).bounds((width - buttonWidth) / 2, height / 2 - 49 + i * 24, buttonWidth, 20).build());
+        buttons.clear();
+        if (toggles) {
+            addToggleBindings();
+        } else {
+            addRenderableWidget(Button.builder(Component.literal("启停键位"), button ->
+                minecraft.gui.setScreen(new SkillBindingsScreen(this, bindings, true)))
+                .bounds(width - 62, 5, 56, 20).build());
+            int buttonWidth = Math.min(width - 16, 300);
+            for (int i = 0; i < SkillBindings.IDS.length; i++) {
+                addBinding(i, (width - buttonWidth) / 2, 43 + i * 24, buttonWidth);
+            }
         }
         addRenderableWidget(Button.builder(Component.literal("返回"), button -> onClose())
-            .bounds(width / 2 - 44, Math.min(height - 24, height / 2 + 78), 88, 20).build());
+            .bounds(width / 2 - 35, height - 24, 70, 20).build());
         updateLabels();
     }
 
-    private void updateLabels() {
-        for (int i = 0; i < buttons.length; i++) {
-            buttons[i].setMessage(Component.literal(SkillBindings.LABELS[i] + "  ·  "
-                + (i == recording ? "等待输入…" : bindings.label(i))));
+    private void addToggleBindings() {
+        var skills = Skill.values();
+        int columns = width >= 290 ? 2 : 1;
+        int step = Math.min(190, (width - 12) / columns);
+        int left = (width - columns * step) / 2;
+        int rows = Math.max(1, (height - 70) / 22);
+        int capacity = columns * rows;
+        int pages = (skills.length + capacity - 1) / capacity;
+        page = Math.clamp(page, 0, pages - 1);
+        for (int i = 0; i < capacity && page * capacity + i < skills.length; i++) {
+            addBinding(SkillBindings.TOGGLE_START + page * capacity + i, left + (i % columns) * step,
+                38 + (i / columns) * 22, step - 4);
         }
+        if (pages > 1) {
+            addRenderableWidget(Button.builder(Component.literal("‹"), button -> changePage(-1))
+                .bounds(width / 2 - 69, height - 24, 30, 20).build()).active = page > 0;
+            addRenderableWidget(Button.builder(Component.literal("›"), button -> changePage(1))
+                .bounds(width / 2 + 39, height - 24, 30, 20).build()).active = page + 1 < pages;
+        }
+    }
+
+    private void changePage(int direction) {
+        recording = -1;
+        captured.clear();
+        message = "";
+        page += direction;
+        rebuildWidgets();
+    }
+
+    private void addBinding(int index, int x, int y, int width) {
+        var button = Button.builder(Component.empty(), clicked -> {
+            recording = index;
+            captured.clear();
+            message = SkillBindings.optional(index)
+                ? "按住组合键再松开。Delete 清除，Esc 取消。"
+                : "按住要绑定的键，再松开其中一个。Esc 取消。";
+            updateLabels();
+        }).bounds(x, y, width, 20).build();
+        buttons.put(index, addRenderableWidget(button));
+    }
+
+    private void updateLabels() {
+        buttons.forEach((index, button) -> {
+            String name = toggles ? Skill.values()[index - SkillBindings.TOGGLE_START].title : SkillBindings.LABELS[index];
+            var label = Component.literal(name + "  ·  " + (index == recording ? "等待输入…" : bindings.label(index)));
+            button.setMessage(label);
+            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(label));
+        });
     }
 
     @Override
@@ -94,8 +146,8 @@ final class SkillBindingsScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
         super.extractRenderState(graphics, x, y, partialTick);
-        graphics.centeredText(font, title, width / 2, Math.max(4, height / 2 - 79), 0xFFFFFFFF);
-        graphics.centeredText(font, message, width / 2, Math.max(15, height / 2 - 63), 0xFFDDDDDD);
+        graphics.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
+        graphics.centeredText(font, message, width / 2, 26, 0xFFDDDDDD);
     }
 
     @Override
