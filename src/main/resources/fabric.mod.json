@@ -1,15 +1,25 @@
 {
   "schemaVersion": 1,
   "id": "skillcraft",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "name": "Skillcraft",
   "environment": "*",
-  "entrypoints": {"main": ["skillcraft.Skillcraft"], "client": ["skillcraft.SkillClient"]},
-  "mixins": ["skillcraft.mixins.json"],
-  "depends": {"minecraft": "26.2", "java": ">=25", "fabricloader": ">=0.20.1", "fabric-api": "*"}
+  "entrypoints": {
+    "main": [
+      "skillcraft.Skillcraft"
+    ],
+    "client": [
+      "skillcraft.SkillClient"
+    ]
+  },
+  "mixins": [
+    "skillcraft.mixins.json"
+  ],
+  "depends": {
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabricloader": ">=0.20.1",
+    "fabric-api": "*"
+  },
+  "icon": "assets/skillcraft/icon.png"
 }
-
-
-
-
-
