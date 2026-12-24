@@ -2,6 +2,8 @@ package skillcraft;
 
 import java.util.EnumMap;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
@@ -11,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 
 final class SkillScreen extends Screen {
+    private static final Identifier ICON = Identifier.fromNamespaceAndPath("skillcraft", "textures/gui/mod_icon.png");
     private static final Skill[] SKILLS = {
         Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.LOOTING, Skill.FORTUNE,
         Skill.HEALTH, Skill.REGENERATION, Skill.RESISTANCE, Skill.FIRE, Skill.IMMUNITY, Skill.REVIVAL,
@@ -131,7 +134,9 @@ final class SkillScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
         var data = SkillClient.snapshot;
-        graphics.centeredText(font, title, width / 2, 9, 0xFFFFFFFF);
+        int titleLeft = (width - font.width(title) - 22) / 2;
+        graphics.blit(RenderPipelines.GUI_TEXTURED, ICON, titleLeft, 3, 0f, 0f, 18, 18, 128, 128, 128, 128);
+        graphics.text(font, title, titleLeft + 22, 8, 0xFFFFFFFF);
         graphics.centeredText(font, data == null ? "正在同步技能…" : "经验点 " + data.experience() + "  ·  升级倍率 " + data.multiplier(),
             width / 2, 23, 0xFFB9D6FF);
         graphics.centeredText(font, "点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
@@ -178,6 +183,7 @@ final class SkillScreen extends Screen {
         }
     }
 }
+
 
 
 

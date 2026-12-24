@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "skillcraft",
-  "version": "1.1.10",
+  "version": "1.1.11",
   "name": "Skillcraft",
   "environment": "*",
   "entrypoints": {
@@ -21,8 +21,9 @@
     "fabricloader": ">=0.20.1",
     "fabric-api": "*"
   },
-  "icon": "assets/skillcraft/icon.png"
+  "icon": "assets/skillcraft/textures/gui/mod_icon.png"
 }
+
 
 
 

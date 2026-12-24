@@ -42,7 +42,6 @@ abstract class PlayerMixin {
         target = "Lnet/minecraft/world/item/ItemStack;getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F"))
     private float skillcraft$virtualSpeed(ItemStack held, BlockState block) {
         ItemStack tool = Excavation.virtualTool((Player) (Object) this, block);
-        if (block.is(net.minecraft.world.level.block.Blocks.BEDROCK) && !tool.isEmpty()) return 9f;
         return Math.max(held.getDestroySpeed(block), tool.getDestroySpeed(block));
     }
 
@@ -65,6 +64,7 @@ abstract class PlayerMixin {
         return Immunity.AIR_MINING.protects(player) || player.onGround();
     }
 }
+
 
 
 

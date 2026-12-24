@@ -1,6 +1,9 @@
 package skillcraft;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.player.Player;
@@ -30,11 +33,14 @@ public final class Excavation {
         return Skillcraft.clientExcavation;
     }
 
+    public static boolean instant(Player player) {
+        return level(player) == Skill.EXCAVATION.max;
+    }
+
     public static ItemStack virtualTool(Player player, BlockState block) {
         int level = level(player);
         if (level == 0) return ItemStack.EMPTY;
         Item[] tools;
-        if (block.is(net.minecraft.world.level.block.Blocks.BEDROCK) && level == 6) return new ItemStack(Items.NETHERITE_PICKAXE);
         if (block.is(BlockTags.MINEABLE_WITH_PICKAXE)) tools = PICKS;
         else if (block.is(BlockTags.MINEABLE_WITH_AXE)) tools = AXES;
         else if (block.is(BlockTags.MINEABLE_WITH_HOE)) tools = HOES;
@@ -46,10 +52,18 @@ public final class Excavation {
     public static ItemStack lootTool(Player player, BlockState block, ItemStack held) {
         if (held.isCorrectToolForDrops(block)) return held;
         ItemStack tool = virtualTool(player, block);
-        if (tool.isEmpty()) return held;
+        if (tool.isEmpty()) {
+            int level = level(player);
+            if (level == 0 || held.isEmpty()) return held;
+            var silkTouch = player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.SILK_TOUCH);
+            if (EnchantmentHelper.getItemEnchantmentLevel(silkTouch, held) == 0) return held;
+            tool = new ItemStack(PICKS[Math.min(level, 5) - 1]);
+        }
         var enchantments = held.get(DataComponents.ENCHANTMENTS);
         if (enchantments != null) tool.set(DataComponents.ENCHANTMENTS, enchantments);
         return tool;
     }
 }
+
 

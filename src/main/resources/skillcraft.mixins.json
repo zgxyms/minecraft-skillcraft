@@ -10,11 +10,11 @@
     "FortuneMixin",
     "CraftingMixin",
     "ContainerMixin",
-    "BedrockMixin",
+    "InstantMiningMixin",
     "BreakMixin",
     "InstantEffectMixin",
     "AirSupplyMixin",
-    "BedrockToolMixin"
+    "InstantMiningToolMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -25,3 +25,4 @@
     "DustModelResolverMixin"
   ]
 }
+
