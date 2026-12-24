@@ -11,7 +11,10 @@
     "CraftingMixin",
     "ContainerMixin",
     "BedrockMixin",
-    "BreakMixin"
+    "BreakMixin",
+    "InstantEffectMixin",
+    "AirSupplyMixin",
+    "BedrockToolMixin"
   ],
   "injectors": {
     "defaultRequire": 1

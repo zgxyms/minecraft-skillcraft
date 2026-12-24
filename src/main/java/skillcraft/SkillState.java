@@ -12,6 +12,28 @@ public final class SkillState {
     public long copiesRemaining;
     public boolean dropCopiesAutomatically;
 
+    net.minecraft.world.effect.MobEffectInstance immunityVision;
+    private final List<Immunity> immunities = new ArrayList<>();
+
+    public int immunityMask() {
+        int mask = 0;
+        for (Immunity option : immunities) mask |= option.bit();
+        return mask;
+    }
+
+    public boolean immune(Immunity option) {
+        return enabled(Skill.IMMUNITY) && immunities.contains(option);
+    }
+
+    public int purchaseImmunity(Immunity option, int balance, int multiplier) {
+        if (immunities.contains(option) || immunities.size() == Skill.IMMUNITY.max) return 0;
+        int cost = (immunities.size() + 1) * multiplier;
+        if (cost > balance) return 0;
+        ledger(Skill.IMMUNITY).add(cost);
+        immunities.add(option);
+        return -cost;
+    }
+
     private final EnumMap<Skill, List<Integer>> payments = new EnumMap<>(Skill.class);
     private final EnumSet<Skill> disabled = EnumSet.of(Skill.INSTANT_KILL);
 
@@ -38,7 +60,7 @@ public final class SkillState {
     public int change(Skill skill, int operation, int balance, int multiplier) {
         List<Integer> costs = ledger(skill);
         int delta = 0;
-        if (operation == 0 || operation == 1) {
+        if (skill != Skill.IMMUNITY && (operation == 0 || operation == 1)) {
             while (costs.size() < skill.max) {
                 int cost = (costs.size() + 1) * multiplier;
                 if (balance + delta < cost) break;
@@ -50,6 +72,7 @@ public final class SkillState {
         if (operation == 2 || operation == 3) {
             while (!costs.isEmpty() && (long) balance + delta + costs.getLast() <= Integer.MAX_VALUE) {
                 delta += costs.removeLast();
+                if (skill == Skill.IMMUNITY) immunities.removeLast();
                 if (operation == 2) break;
             }
         }
@@ -57,7 +80,10 @@ public final class SkillState {
     }
 
     public void consume(Skill skill) {
-        if (active(skill) > 0) ledger(skill).removeLast();
+        if (active(skill) > 0) {
+            ledger(skill).removeLast();
+            if (skill == Skill.IMMUNITY) immunities.removeLast();
+        }
     }
 
     public void save(ValueOutput root) {
@@ -67,6 +93,7 @@ public final class SkillState {
             data.putBoolean("drop_copies", dropCopiesAutomatically);
             data.store("copy_item", net.minecraft.world.item.ItemStack.CODEC, pendingCopies);
         }
+        data.putIntArray("immunity_choices", immunities.stream().mapToInt(Immunity::ordinal).toArray());
         for (Skill skill : Skill.values()) {
             data.putIntArray(skill.id(), ledger(skill).stream().mapToInt(Integer::intValue).toArray());
             data.putBoolean(skill.id() + "_enabled", enabled(skill));
@@ -75,6 +102,7 @@ public final class SkillState {
 
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
+        immunities.clear();
         pendingCopies = data.read("copy_item", net.minecraft.world.item.ItemStack.CODEC)
             .orElse(net.minecraft.world.item.ItemStack.EMPTY);
         copiesRemaining = pendingCopies.isEmpty() ? 0 : Math.clamp(data.getLongOr("copies_remaining", 0), 0, 1L << 31);
@@ -88,9 +116,19 @@ public final class SkillState {
             }
             if (!data.getBooleanOr(skill.id() + "_enabled", skill != Skill.INSTANT_KILL)) disabled.add(skill);
         }
+        List<Integer> immunityCosts = ledger(Skill.IMMUNITY);
+        for (int choice : data.getIntArray("immunity_choices").orElseGet(() -> new int[0])) {
+            if (immunities.size() == immunityCosts.size() || choice < 0 || choice >= Immunity.OPTIONS.length) break;
+            Immunity option = Immunity.OPTIONS[choice];
+            if (immunities.contains(option)) break;
+            immunities.add(option);
+        }
+        immunityCosts.subList(immunities.size(), immunityCosts.size()).clear();
     }
 
     public void copyFrom(SkillState old) {
+        immunities.clear();
+        immunities.addAll(old.immunities);
         pendingCopies = old.pendingCopies.copy();
         copiesRemaining = old.copiesRemaining;
         dropCopiesAutomatically = old.dropCopiesAutomatically;
@@ -104,5 +142,7 @@ public final class SkillState {
         SkillState skillcraft$getState();
     }
 }
+
+
 
 

@@ -9,7 +9,7 @@ public final class SkillPackets {
     private SkillPackets() {}
 
     public record Action(int skill, int operation) implements CustomPacketPayload {
-        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action"));
+        public static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "action_v2"));
         public static final StreamCodec<FriendlyByteBuf, Action> CODEC = StreamCodec.of(
             (buffer, action) -> {
                 buffer.writeVarInt(action.skill);
@@ -23,13 +23,14 @@ public final class SkillPackets {
         }
     }
 
-    public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled)
+    public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled, int immunities)
             implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot"));
+        public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v2"));
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
             (buffer, snapshot) -> {
                 buffer.writeVarInt(snapshot.experience);
                 buffer.writeVarInt(snapshot.multiplier);
+                buffer.writeVarInt(snapshot.immunities);
                 for (Skill skill : Skill.values()) {
                     buffer.writeVarInt(snapshot.levels[skill.ordinal()]);
                     buffer.writeBoolean(snapshot.enabled[skill.ordinal()]);
@@ -38,13 +39,14 @@ public final class SkillPackets {
             buffer -> {
                 int experience = buffer.readVarInt();
                 int multiplier = buffer.readVarInt();
+                int immunities = buffer.readVarInt();
                 int[] levels = new int[Skill.values().length];
                 boolean[] enabled = new boolean[levels.length];
                 for (Skill skill : Skill.values()) {
                     levels[skill.ordinal()] = buffer.readVarInt();
                     enabled[skill.ordinal()] = buffer.readBoolean();
                 }
-                return new Snapshot(experience, multiplier, levels, enabled);
+                return new Snapshot(experience, multiplier, levels, enabled, immunities);
             });
 
         @Override
@@ -53,3 +55,4 @@ public final class SkillPackets {
         }
     }
 }
+

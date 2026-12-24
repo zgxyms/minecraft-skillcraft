@@ -18,7 +18,8 @@ abstract class BedrockMixin {
     private void skillcraft$bedrock(Player player, BlockGetter level, BlockPos pos, CallbackInfoReturnable<Float> result) {
         BlockState state = (BlockState) (Object) this;
         if (state.is(Blocks.BEDROCK) && Excavation.level(player) == 6) {
-            result.setReturnValue(player.getDestroySpeed(state) / 1500f);
+            result.setReturnValue(player.getDestroySpeed(state) / 150f);
         }
     }
 }
+

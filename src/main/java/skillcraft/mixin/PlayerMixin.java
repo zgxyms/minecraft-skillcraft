@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import skillcraft.Excavation;
-import skillcraft.Skill;
+import skillcraft.Immunity;
 import net.minecraft.world.item.ItemStack;
 import skillcraft.Skillcraft;
 
@@ -24,7 +24,12 @@ abstract class PlayerMixin {
     private void skillcraft$fall(ServerLevel level, DamageSource source, float damage,
                                  CallbackInfoReturnable<Boolean> result) {
         if ((Object) this instanceof ServerPlayer player && source.is(DamageTypeTags.IS_FALL)
-                && Skillcraft.state(player).active(Skill.FALL) > 0) result.setReturnValue(false);
+                && Immunity.FALL.protects(player)) result.setReturnValue(false);
+    }
+
+    @ModifyVariable(method = "actuallyHurt", at = @At("HEAD"), argsOnly = true, index = 3)
+    private float skillcraft$projectileBase(float damage, ServerLevel level, DamageSource source, float original) {
+        return Skillcraft.projectileDamage(damage, source);
     }
 
     @ModifyVariable(method = "actuallyHurt", index = 3, at = @At(value = "INVOKE",
@@ -51,15 +56,17 @@ abstract class PlayerMixin {
     @Redirect(method = "getDestroySpeed", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/player/Player;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z"))
     private boolean skillcraft$water(Player player, net.minecraft.tags.TagKey<net.minecraft.world.level.material.Fluid> tag) {
-        return !Skillcraft.normalMining(player) && player.isEyeInFluid(tag);
+        return !Immunity.WATER_MINING.protects(player) && player.isEyeInFluid(tag);
     }
 
     @Redirect(method = "getDestroySpeed", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/entity/player/Player;onGround()Z"))
     private boolean skillcraft$air(Player player) {
-        return Skillcraft.normalMining(player) || player.onGround();
+        return Immunity.AIR_MINING.protects(player) || player.onGround();
     }
 }
+
+
 
 
 

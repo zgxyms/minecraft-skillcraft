@@ -21,13 +21,12 @@ public final class SkillClient implements ClientModInitializer {
             snapshot = packet;
             int excavation = Skill.EXCAVATION.ordinal();
             Skillcraft.clientExcavation = packet.enabled()[excavation] ? packet.levels()[excavation] : 0;
-            int mining = Skill.MINING.ordinal();
-            Skillcraft.clientNormalMining = packet.enabled()[mining] && packet.levels()[mining] > 0;
+            Immunity.clientMask = packet.enabled()[Skill.IMMUNITY.ordinal()] ? packet.immunities() : 0;
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             snapshot = null;
             Skillcraft.clientExcavation = 0;
-            Skillcraft.clientNormalMining = false;
+            Immunity.clientMask = 0;
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (menu.consumeClick()) {
@@ -46,5 +45,6 @@ public final class SkillClient implements ClientModInitializer {
         }
     }
 }
+
 
 

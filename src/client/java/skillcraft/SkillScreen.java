@@ -11,7 +11,12 @@ import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 
 final class SkillScreen extends Screen {
-    private static final Skill[] SKILLS = Skill.values();
+    private static final Skill[] SKILLS = {
+        Skill.STRENGTH, Skill.DAMAGE, Skill.PROJECTILE_POWER, Skill.INSTANT_KILL, Skill.LOOTING, Skill.FORTUNE,
+        Skill.HEALTH, Skill.REGENERATION, Skill.RESISTANCE, Skill.FIRE, Skill.IMMUNITY, Skill.REVIVAL,
+        Skill.SPEED, Skill.JUMP, Skill.DOLPHIN, Skill.EXCAVATION, Skill.HASTE, Skill.REPAIR,
+        Skill.EXPERIENCE, Skill.CREATION
+    };
     private final EnumMap<Skill, Button> cards = new EnumMap<>(Skill.class);
     private InputWithModifiers input;
     private int page;
@@ -28,7 +33,7 @@ final class SkillScreen extends Screen {
         var dust = addRenderableWidget(Button.builder(Component.literal("尘"), clicked -> SkillClient.send(0, 6))
             .bounds(34, 6, 24, 20).build());
         dust.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("消耗 1 点经验，获得 1 个浮世之尘")));
-        int columns = Math.clamp((width - 12) / 104, 1, 4);
+        int columns = Math.clamp((width - 8) / 43, 1, 6);
         int rows = Math.max(1, (height - 74) / 23);
         int pageSize = columns * rows;
         int pages = (SKILLS.length + pageSize - 1) / pageSize;
@@ -64,6 +69,10 @@ final class SkillScreen extends Screen {
             else if (input.hasControlDown()) operation = input.hasShiftDown() ? 3 : 2;
             else if (input.hasShiftDown()) operation = 1;
         }
+        if (skill == Skill.IMMUNITY && operation <= 1) {
+            minecraft.gui.setScreen(new ImmunityScreen(this, operation == 1));
+            return;
+        }
         SkillClient.send(skill.ordinal(), operation);
     }
 
@@ -75,12 +84,12 @@ final class SkillScreen extends Screen {
             Button button = entry.getValue();
             button.active = data != null;
             if (data == null) continue;
-            button.setMessage(Component.literal(skill.title + " " + data.levels()[id] + "/" + skill.max)
+            button.setMessage(Component.literal(width >= 490 ? skill.title + " " + data.levels()[id] + "/" + skill.max : skill.title)
                 .withColor(data.enabled()[id] ? 0xFFFFFF : 0x999999));
             int level = data.levels()[id];
             String status = data.enabled()[id] ? "已启用" : "已停用";
             String cost = level == skill.max ? "已满级" : "升一级需要 " + ((level + 1) * data.multiplier()) + " 点经验";
-            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(status + " · " + cost)));
+            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(data.levels()[id] + "/" + skill.max + " · " + status + " · " + cost)));
         }
     }
 
@@ -130,5 +139,7 @@ final class SkillScreen extends Screen {
         return false;
     }
 }
+
+
 
 

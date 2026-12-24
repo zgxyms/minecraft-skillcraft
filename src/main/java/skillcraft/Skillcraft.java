@@ -41,6 +41,7 @@ public final class Skillcraft implements ModInitializer {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.isAlive()) {
                     updateEffects(player);
+                    Immunity.tick(player);
                     if (repairTick) Repair.tick(player);
                     Creation.restorePreview(player);
                 }
@@ -54,7 +55,11 @@ public final class Skillcraft implements ModInitializer {
                     || !attacker.isWithinEntityInteractionRange(target, 0)) return InteractionResult.PASS;
 
             if (target instanceof LivingEntity living) {
-                if (living instanceof ServerPlayer victim && revive(victim)) return InteractionResult.SUCCESS;
+                if (living instanceof ServerPlayer victim && revive(victim)) {
+                    state(attacker).consume(Skill.INSTANT_KILL);
+                    sync(attacker);
+                    return InteractionResult.SUCCESS;
+                }
                 living.setLastHurtByPlayer(attacker, 100);
                 living.setHealth(0);
                 living.die(attacker.damageSources().playerAttack(attacker));
@@ -69,13 +74,7 @@ public final class Skillcraft implements ModInitializer {
         });
     }
 
-    public static boolean clientNormalMining;
     public static int clientExcavation;
-
-    public static boolean normalMining(net.minecraft.world.entity.player.Player player) {
-        if (player instanceof ServerPlayer serverPlayer) return state(serverPlayer).active(Skill.MINING) > 0;
-        return player.level().isClientSide() && clientNormalMining;
-    }
 
     public static SkillState state(ServerPlayer player) {
         return ((SkillState.Owner) player).skillcraft$getState();
@@ -91,6 +90,16 @@ public final class Skillcraft implements ModInitializer {
             sync(player);
             return;
         }
+        if (action.operation() == 7) {
+            if (player.isAlive() && action.skill() >= 0 && action.skill() < Immunity.OPTIONS.length) {
+                int balance = Experience.balance(player);
+                int delta = state(player).purchaseImmunity(Immunity.OPTIONS[action.skill()], balance, config.upgradeMultiplier());
+                if (delta != 0) Experience.setBalance(player, balance + delta);
+                Immunity.tick(player);
+                sync(player);
+            }
+            return;
+        }
         if (!player.isAlive() || action.skill() < 0 || action.skill() >= SKILLS.length) return;
         Skill skill = SKILLS[action.skill()];
         SkillState state = state(player);
@@ -101,6 +110,7 @@ public final class Skillcraft implements ModInitializer {
             int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier());
             if (delta != 0) Experience.setBalance(player, balance + delta);
         }
+        if (skill == Skill.IMMUNITY) Immunity.tick(player);
         sync(player);
     }
 
@@ -113,7 +123,7 @@ public final class Skillcraft implements ModInitializer {
             levels[skill.ordinal()] = state.level(skill);
             enabled[skill.ordinal()] = state.enabled(skill);
         }
-        ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player), config.upgradeMultiplier(), levels, enabled));
+        ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player), config.upgradeMultiplier(), levels, enabled, state.immunityMask()));
     }
 
     private static void updateEffects(ServerPlayer player) {
@@ -123,8 +133,8 @@ public final class Skillcraft implements ModInitializer {
             int level = state.active(skill);
             if (level == 0) continue;
             var current = player.getEffect(skill.effect);
-            int duration = skill == Skill.NIGHT_VISION ? 240 : 60;
-            int refresh = skill == Skill.NIGHT_VISION ? 215 : 10;
+            int duration = 60;
+            int refresh = 10;
             if (current == null || current.getAmplifier() < level - 1
                     || (current.getAmplifier() == level - 1 && !current.isInfiniteDuration()
                         && current.getDuration() <= refresh)) {
@@ -144,6 +154,14 @@ public final class Skillcraft implements ModInitializer {
         return true;
     }
 
+    public static float projectileDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
+        if (damage > 0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile
+                && source.getEntity() instanceof ServerPlayer owner) {
+            return damage + 3f * state(owner).active(Skill.PROJECTILE_POWER);
+        }
+        return damage;
+    }
+
     public static float scaleDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && source.getEntity() instanceof ServerPlayer attacker) {
             return (float) Math.min(Float.MAX_VALUE, damage * Math.pow(10, state(attacker).active(Skill.DAMAGE)));
@@ -151,6 +169,8 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
+
 
 
 

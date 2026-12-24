@@ -13,11 +13,24 @@ import skillcraft.Skillcraft;
 
 @Mixin(LivingEntity.class)
 abstract class LivingMixin {
+    @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)
+    private void skillcraft$immunity(net.minecraft.world.effect.MobEffectInstance effect,
+                                     CallbackInfoReturnable<Boolean> result) {
+        if ((Object) this instanceof ServerPlayer player && skillcraft.Immunity.blocks(player, effect.getEffect())) {
+            result.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
     private void skillcraft$revive(DamageSource source, CallbackInfoReturnable<Boolean> result) {
         if ((Object) this instanceof ServerPlayer player && Skillcraft.revive(player)) {
             result.setReturnValue(true);
         }
+    }
+
+    @ModifyVariable(method = "actuallyHurt", at = @At("HEAD"), argsOnly = true, index = 3)
+    private float skillcraft$projectileBase(float damage, ServerLevel level, DamageSource source, float original) {
+        return Skillcraft.projectileDamage(damage, source);
     }
 
     @ModifyVariable(method = "actuallyHurt", index = 3, at = @At(value = "INVOKE",
@@ -26,3 +39,4 @@ abstract class LivingMixin {
         return Skillcraft.scaleDamage(damage, source);
     }
 }
+
