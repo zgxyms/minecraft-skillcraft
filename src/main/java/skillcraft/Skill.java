@@ -7,14 +7,14 @@ import net.minecraft.world.effect.MobEffects;
 
 public enum Skill {
     STRENGTH(10000, null, "力量"),
-    JUMP(10, MobEffects.JUMP_BOOST, "跳跃提升"),
-    SPEED(10, MobEffects.SPEED, "速度"),
+    JUMP(30, MobEffects.JUMP_BOOST, "跳跃提升"),
+    SPEED(30, MobEffects.SPEED, "速度"),
     REGENERATION(256, MobEffects.REGENERATION, "生命恢复"),
     HEALTH(10000, null, "生命健康"),
     LOOTING(256, null, "抢夺"),
     HASTE(10, MobEffects.HASTE, "匆忙"),
     INSTANT_KILL(1000, null, "秒杀"),
-    EXPERIENCE(20, null, "经验倍率"),
+    EXPERIENCE(30, null, "经验倍率"),
     RESISTANCE(256, MobEffects.RESISTANCE, "抗性提升"),
     FIRE(256, MobEffects.FIRE_RESISTANCE, "抗火"),
     FORTUNE(256, null, "时运"),
@@ -40,6 +40,7 @@ public enum Skill {
         return name().toLowerCase(Locale.ROOT);
     }
 }
+
 
 
 
