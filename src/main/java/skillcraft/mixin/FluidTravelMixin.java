@@ -5,9 +5,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.gen.Invoker;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import skillcraft.Immunity;
 
@@ -15,19 +16,44 @@ import skillcraft.Immunity;
 abstract class FluidTravelMixin {
     @Shadow protected boolean jumping;
 
-    @Invoker("travelInAir")
-    protected abstract void skillcraft$travelWithoutFluidDrag(Vec3 input);
+    @Redirect(method = "travelInWater", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/phys/Vec3;multiply(DDD)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 skillcraft$waterFriction(Vec3 velocity, double x, double y, double z,
+                                          Vec3 input, double gravity, boolean falling, double previousY) {
+        return skillcraft$keepHorizontalMotion(velocity, x, y, z, input);
+    }
 
-    @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
-    private void skillcraft$fluidFreedom(Vec3 input, CallbackInfo ci) {
-        if (!((Object) this instanceof Player player) || !Immunity.FLUID_FREEDOM.protects(player)) return;
-        if (input.lengthSqr() < 1.0e-6 && !jumping && !player.isShiftKeyDown()) return;
-        if (!player.isInWater() && !player.isInLava()) {
-            var pos = player.blockPosition();
-            var fluid = player.level().getFluidState(pos);
-            if (fluid.isEmpty() || player.getY() >= pos.getY() + fluid.getHeight(player.level(), pos)) return;
+    @Redirect(method = "travelInLava", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/phys/Vec3;multiply(DDD)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 skillcraft$shallowLavaFriction(Vec3 velocity, double x, double y, double z,
+                                                Vec3 input, double gravity, boolean falling, double previousY) {
+        return skillcraft$keepHorizontalMotion(velocity, x, y, z, input);
+    }
+
+    @Redirect(method = "travelInLava", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/phys/Vec3;scale(D)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 skillcraft$deepLavaFriction(Vec3 velocity, double scale,
+                                             Vec3 input, double gravity, boolean falling, double previousY) {
+        return skillcraft$keepHorizontalMotion(velocity, scale, scale, scale, input);
+    }
+
+    @Inject(method = "travelInLava", at = @At("HEAD"))
+    private void skillcraft$descendInLava(Vec3 input, double gravity, boolean falling,
+                                         double previousY, CallbackInfo ci) {
+        if ((Object) this instanceof Player player && !jumping && player.isShiftKeyDown()
+                && Immunity.FLUID_FREEDOM.protects(player)) {
+            player.setDeltaMovement(player.getDeltaMovement().add(0, -0.04, 0));
         }
-        skillcraft$travelWithoutFluidDrag(input);
-        ci.cancel();
+    }
+
+    @Unique
+    private Vec3 skillcraft$keepHorizontalMotion(Vec3 velocity, double x, double y, double z, Vec3 input) {
+        if (input.horizontalDistanceSqr() > 1.0e-6 && (Object) this instanceof Player player
+                && Immunity.FLUID_FREEDOM.protects(player)) {
+            // Keep ordinary air friction so sustained input cannot cause unbounded acceleration.
+            x = Math.max(x, 0.91);
+            z = Math.max(z, 0.91);
+        }
+        return velocity.multiply(x, y, z);
     }
 }
