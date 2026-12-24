@@ -10,6 +10,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.component.TooltipDisplay;
 
 final class WorldlyDust extends Item {
@@ -21,7 +22,7 @@ final class WorldlyDust extends Item {
 
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        if (player.isSpectator()) return InteractionResult.PASS;
+        if (player.isSpectator() || player.isShiftKeyDown()) return InteractionResult.PASS;
         if (player instanceof ServerPlayer serverPlayer) {
             ItemStack dust = player.getItemInHand(hand);
             int balance = Experience.balance(serverPlayer);
@@ -31,6 +32,18 @@ final class WorldlyDust extends Item {
             Skillcraft.sync(serverPlayer);
         }
         return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null || player.isSpectator() || !player.isShiftKeyDown()) return InteractionResult.PASS;
+        if (player instanceof ServerPlayer serverPlayer) {
+            return WorldCopy.block(serverPlayer, context.getHand(), context.getClickedPos())
+                ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        }
+        return context.getLevel().getBlockState(context.getClickedPos()).isAir()
+            ? InteractionResult.PASS : InteractionResult.SUCCESS;
     }
 
     @Override
@@ -49,6 +62,8 @@ final class WorldlyDust extends Item {
         }
         lines.accept(Component.literal("汝掌尘埃物，浮世万千源").withColor(color));
         lines.accept(Component.translatable("tooltip.skillcraft.worldly_dust.use").withColor(0xAAAAAA));
+        lines.accept(Component.translatable("tooltip.skillcraft.worldly_dust.copy").withColor(0xAAAAAA));
     }
 }
+
 

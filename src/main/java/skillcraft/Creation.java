@@ -37,6 +37,7 @@ public final class Creation {
             dropOverflow(player, state);
             if (previous != state.copiesRemaining && player.containerMenu instanceof AbstractCraftingMenu menu) refresh(menu);
         }
+        tickWorldDrops(player, state);
         if (state.copiesRemaining > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) {
             long shown = menu.getResultSlot().getItem().getOrDefault(previewCount, 0L);
             if (shown != state.copiesRemaining) refresh(menu);
@@ -96,7 +97,7 @@ public final class Creation {
             recipe.target.remove(1);
         }
         if (bulk) {
-            fillInventory(player, state);
+            state.copiesRemaining = fillInventory(player, state.pendingCopies, state.copiesRemaining);
             state.copiesRemaining = Math.min(state.copiesRemaining, Skillcraft.copyDropLimit());
             state.dropCopiesAutomatically = state.copiesRemaining > 0;
             if (state.dropCopiesAutomatically) dropOverflow(player, state);
@@ -109,37 +110,70 @@ public final class Creation {
         refresh(menu);
     }
 
-    private static void fillInventory(ServerPlayer player, SkillState state) {
-        var inventory = player.getInventory();
-        int limit = state.pendingCopies.getMaxStackSize();
-        for (int slot = 0; slot < 36 && state.copiesRemaining > 0; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !ItemStack.isSameItemSameComponents(stack, state.pendingCopies)) continue;
-            int moved = (int) Math.min(state.copiesRemaining, Math.max(0, limit - stack.getCount()));
-            stack.grow(moved);
-            state.copiesRemaining -= moved;
+    public record DropBatch(ItemStack item, long remaining) {}
+
+    public static boolean copyInWorld(ServerPlayer player, net.minecraft.world.InteractionHand hand, ItemStack original) {
+        ItemStack catalyst = player.getItemInHand(hand);
+        if (original.isEmpty() || !catalyst.is(dust) || !player.isAlive()
+                || player.isSpectator() || !player.isShiftKeyDown()) return false;
+        ItemStack template = original.copyWithCount(1);
+        template.remove(previewCount);
+        player.setItemInHand(hand, catalyst.copyWithCount(catalyst.getCount() - 1));
+        long remaining = Math.min(fillInventory(player, template, multiplier(player)), Skillcraft.copyDropLimit());
+        if (remaining > 0) {
+            SkillState state = Skillcraft.state(player);
+            if (state.worldCopies.isEmpty()) remaining = dropStacks(player, template, remaining);
+            if (remaining > 0) state.worldCopies.addLast(new DropBatch(template, remaining));
         }
-        for (int slot = 0; slot < 36 && state.copiesRemaining > 0; slot++) {
+        return true;
+    }
+
+    private static void tickWorldDrops(ServerPlayer player, SkillState state) {
+        var batch = state.worldCopies.peekFirst();
+        if (batch == null) return;
+        long remaining = dropStacks(player, batch.item(), Math.min(batch.remaining(), Skillcraft.copyDropLimit()));
+        if (remaining != batch.remaining()) {
+            state.worldCopies.removeFirst();
+            if (remaining > 0) state.worldCopies.addFirst(new DropBatch(batch.item(), remaining));
+        }
+    }
+
+    private static long fillInventory(ServerPlayer player, ItemStack template, long remaining) {
+        var inventory = player.getInventory();
+        int limit = template.getMaxStackSize();
+        for (int slot = 0; slot < 36 && remaining > 0; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || !ItemStack.isSameItemSameComponents(stack, template)) continue;
+            int moved = (int) Math.min(remaining, Math.max(0, limit - stack.getCount()));
+            stack.grow(moved);
+            remaining -= moved;
+        }
+        for (int slot = 0; slot < 36 && remaining > 0; slot++) {
             if (!inventory.getItem(slot).isEmpty()) continue;
-            int moved = (int) Math.min(state.copiesRemaining, limit);
-            inventory.setItem(slot, state.pendingCopies.copyWithCount(moved));
-            state.copiesRemaining -= moved;
+            int moved = (int) Math.min(remaining, limit);
+            inventory.setItem(slot, template.copyWithCount(moved));
+            remaining -= moved;
         }
         inventory.setChanged();
+        return remaining;
     }
 
     private static void dropOverflow(ServerPlayer player, SkillState state) {
-        state.copiesRemaining = Math.min(state.copiesRemaining, Skillcraft.copyDropLimit());
+        state.copiesRemaining = dropStacks(player, state.pendingCopies,
+            Math.min(state.copiesRemaining, Skillcraft.copyDropLimit()));
+        finishIfEmpty(state);
+    }
+
+    private static long dropStacks(ServerPlayer player, ItemStack template, long remaining) {
+        if (remaining <= 0) return 0;
         int nearby = player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(12)).size();
         int budget = Math.clamp(128 - nearby, 0, 16);
-        int spawned = 0;
-        while (spawned < budget && state.copiesRemaining > 0) {
-            int count = (int) Math.min(state.copiesRemaining, state.pendingCopies.getMaxStackSize());
-            if (player.drop(state.pendingCopies.copyWithCount(count), false) == null) break;
-            state.copiesRemaining -= count;
-            spawned++;
+        for (int spawned = 0; spawned < budget && remaining > 0; spawned++) {
+            int count = (int) Math.min(remaining, template.getMaxStackSize());
+            if (player.drop(template.copyWithCount(count), false) == null) break;
+            remaining -= count;
         }
-        finishIfEmpty(state);
+        return remaining;
     }
 
     private static void finishIfEmpty(SkillState state) {
@@ -152,6 +186,8 @@ public final class Creation {
         menu.slotsChanged(menu.getInputGridSlots().getFirst().container);
     }
 }
+
+
 
 
 

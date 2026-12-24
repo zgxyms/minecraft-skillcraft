@@ -38,6 +38,21 @@ public final class SkillPackets {
         }
     }
 
+    public record CopyItem(int entity, boolean offHand) implements CustomPacketPayload {
+        public static final Type<CopyItem> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "copy_item"));
+        public static final StreamCodec<FriendlyByteBuf, CopyItem> CODEC = StreamCodec.of(
+            (buffer, request) -> {
+                buffer.writeVarInt(request.entity);
+                buffer.writeBoolean(request.offHand);
+            },
+            buffer -> new CopyItem(buffer.readVarInt(), buffer.readBoolean()));
+
+        @Override
+        public Type<CopyItem> type() {
+            return TYPE;
+        }
+    }
+
     public record Snapshot(int experience, int multiplier, int[] levels, boolean[] enabled, int immunities)
             implements CustomPacketPayload {
         public static final Type<Snapshot> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "snapshot_v2"));
@@ -70,5 +85,6 @@ public final class SkillPackets {
         }
     }
 }
+
 
 

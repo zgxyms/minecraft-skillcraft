@@ -34,11 +34,14 @@ public final class Skillcraft implements ModInitializer {
         Creation.register();
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Action.TYPE, SkillPackets.Action.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Target.TYPE, SkillPackets.Target.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SkillPackets.CopyItem.TYPE, SkillPackets.CopyItem.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.Snapshot.TYPE, SkillPackets.Snapshot.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Action.TYPE,
             (action, context) -> handle(context.player(), action));
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.Target.TYPE,
             (target, context) -> setTarget(context.player(), target));
+        ServerPlayNetworking.registerGlobalReceiver(SkillPackets.CopyItem.TYPE,
+            (request, context) -> WorldCopy.droppedItem(context.player(), request));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sync(handler.getPlayer()));
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -188,6 +191,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

@@ -1,6 +1,7 @@
 package skillcraft;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -11,6 +12,7 @@ public final class SkillState {
     public net.minecraft.world.item.ItemStack pendingCopies = net.minecraft.world.item.ItemStack.EMPTY;
     public long copiesRemaining;
     public boolean dropCopiesAutomatically;
+    final ArrayDeque<Creation.DropBatch> worldCopies = new ArrayDeque<>();
 
     net.minecraft.world.effect.MobEffectInstance immunityVision;
     private final List<Immunity> immunities = new ArrayList<>();
@@ -116,6 +118,14 @@ public final class SkillState {
             data.putBoolean("drop_copies", dropCopiesAutomatically);
             data.store("copy_item", net.minecraft.world.item.ItemStack.CODEC, pendingCopies);
         }
+        if (!worldCopies.isEmpty()) {
+            var batches = data.childrenList("world_copy_drops");
+            for (var batch : worldCopies) {
+                var entry = batches.addChild();
+                entry.store("item", net.minecraft.world.item.ItemStack.CODEC, batch.item());
+                entry.putLong("remaining", batch.remaining());
+            }
+        }
         data.putIntArray("immunity_choices", immunities.stream().mapToInt(Immunity::ordinal).toArray());
         for (Skill skill : Skill.values()) {
             data.putIntArray(skill.id(), ledger(skill).stream().mapToInt(Integer::intValue).toArray());
@@ -126,6 +136,13 @@ public final class SkillState {
     public void load(ValueInput root) {
         ValueInput data = root.childOrEmpty("skillcraft");
         immunities.clear();
+        worldCopies.clear();
+        for (ValueInput entry : data.childrenListOrEmpty("world_copy_drops")) {
+            var item = entry.read("item", net.minecraft.world.item.ItemStack.CODEC)
+                .orElse(net.minecraft.world.item.ItemStack.EMPTY);
+            long remaining = Math.clamp(entry.getLongOr("remaining", 0), 0, Integer.MAX_VALUE);
+            if (!item.isEmpty() && remaining > 0) worldCopies.addLast(new Creation.DropBatch(item, remaining));
+        }
         pendingCopies = data.read("copy_item", net.minecraft.world.item.ItemStack.CODEC)
             .orElse(net.minecraft.world.item.ItemStack.EMPTY);
         copiesRemaining = pendingCopies.isEmpty() ? 0 : Math.clamp(data.getLongOr("copies_remaining", 0), 0, 1L << 31);
@@ -151,6 +168,10 @@ public final class SkillState {
     public void copyFrom(SkillState old) {
         immunities.clear();
         immunities.addAll(old.immunities);
+        worldCopies.clear();
+        for (var batch : old.worldCopies) {
+            worldCopies.addLast(new Creation.DropBatch(batch.item().copy(), batch.remaining()));
+        }
         pendingCopies = old.pendingCopies.copy();
         copiesRemaining = old.copiesRemaining;
         dropCopiesAutomatically = old.dropCopiesAutomatically;
@@ -164,6 +185,7 @@ public final class SkillState {
         SkillState skillcraft$getState();
     }
 }
+
 
 
 

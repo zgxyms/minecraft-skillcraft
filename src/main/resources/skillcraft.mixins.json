@@ -24,6 +24,7 @@
     "CraftingScreenMixin",
     "DustRenderStateMixin",
     "DustModelResolverMixin",
-    "HighHealthHudMixin"
+    "HighHealthHudMixin",
+    "WorldCopyInputMixin"
   ]
 }

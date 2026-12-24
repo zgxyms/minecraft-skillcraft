@@ -2,5 +2,6 @@
   "key.skillcraft.menu": "打开技能菜单",
   "key.category.skillcraft.skills": "技能专精",
   "item.skillcraft.worldly_dust": "Worldly Dust",
-  "tooltip.skillcraft.worldly_dust.use": "Use to consume one dust and gain 1 experience point"
+  "tooltip.skillcraft.worldly_dust.use": "Use to consume one dust and gain 1 experience point",
+  "tooltip.skillcraft.worldly_dust.copy": "Sneak-use to copy a block or dropped item"
 }
