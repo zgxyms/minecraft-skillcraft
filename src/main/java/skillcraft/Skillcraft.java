@@ -20,11 +20,15 @@ import org.slf4j.LoggerFactory;
 public final class Skillcraft implements ModInitializer {
     static final Logger LOGGER = LoggerFactory.getLogger("skillcraft");
     private static final Skill[] SKILLS = Skill.values();
-    private static int multiplier;
+    private static SkillConfig config;
+    
+    public static int copyDropLimit() {
+        return config.copyDropLimit();
+    }
 
     @Override
     public void onInitialize() {
-        multiplier = SkillConfig.load();
+        config = SkillConfig.load();
         Creation.register();
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.Action.TYPE, SkillPackets.Action.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.Snapshot.TYPE, SkillPackets.Snapshot.CODEC);
@@ -92,7 +96,7 @@ public final class Skillcraft implements ModInitializer {
             state.toggle(skill);
         } else {
             int balance = Experience.balance(player);
-            int delta = state.change(skill, action.operation(), balance, multiplier);
+            int delta = state.change(skill, action.operation(), balance, config.upgradeMultiplier());
             if (delta != 0) Experience.setBalance(player, balance + delta);
         }
         sync(player);
@@ -107,7 +111,7 @@ public final class Skillcraft implements ModInitializer {
             levels[skill.ordinal()] = state.level(skill);
             enabled[skill.ordinal()] = state.enabled(skill);
         }
-        ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player), multiplier, levels, enabled));
+        ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player), config.upgradeMultiplier(), levels, enabled));
     }
 
     private static void updateEffects(ServerPlayer player) {
@@ -145,6 +149,7 @@ public final class Skillcraft implements ModInitializer {
         return damage;
     }
 }
+
 
 
 

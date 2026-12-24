@@ -3,31 +3,46 @@ package skillcraft;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
-public final class SkillConfig {
-    private SkillConfig() {}
+public record SkillConfig(int upgradeMultiplier, int copyDropLimit) {
+    public static final int DEFAULT_COPY_DROP_LIMIT = 6400;
+    private static final String UPGRADE_KEY = "upgradeExperienceMultiplier";
+    private static final String DROP_KEY = "copyDropLimit";
 
-    public static int load() {
+    public static SkillConfig load() {
         var path = FabricLoader.getInstance().getConfigDir().resolve("skillcraft.properties");
         try {
             Files.createDirectories(path.getParent());
             if (Files.notExists(path)) {
-                Files.writeString(path, "# Integer 0-1024. Restart the game/server after editing.\n"
-                    + "upgradeExperienceMultiplier=1\n");
+                Files.writeString(path, "# Restart the game/server after editing.\n"
+                    + "# Upgrade experience multiplier (0-1024).\n" + UPGRADE_KEY + "=1\n");
             }
-            var properties = new java.util.Properties();
+            var properties = new Properties();
             try (var input = Files.newBufferedReader(path)) {
                 properties.load(input);
             }
-            int multiplier = Integer.parseInt(properties.getProperty("upgradeExperienceMultiplier", "1").trim());
-            if (multiplier >= 0 && multiplier <= 1024) return multiplier;
-        } catch (IllegalArgumentException invalid) {
-            Skillcraft.LOGGER.warn("Invalid value in {}", path, invalid);
+            if (!properties.containsKey(DROP_KEY)) {
+                Files.writeString(path, "\n# Maximum copy overflow dropped per batch (0-" + Integer.MAX_VALUE + ").\n"
+                    + DROP_KEY + "=" + DEFAULT_COPY_DROP_LIMIT + "\n", StandardOpenOption.APPEND);
+            }
+            return new SkillConfig(read(properties, UPGRADE_KEY, 1, 1024),
+                read(properties, DROP_KEY, DEFAULT_COPY_DROP_LIMIT, Integer.MAX_VALUE));
         } catch (IOException failure) {
             throw new UncheckedIOException("Cannot load " + path, failure);
         }
-        Skillcraft.LOGGER.warn("Using upgradeExperienceMultiplier=1; expected an integer from 0 through 1024");
-        return 1;
+    }
+
+    private static int read(Properties properties, String key, int fallback, int max) {
+        try {
+            int value = Integer.parseInt(properties.getProperty(key, Integer.toString(fallback)).trim());
+            if (value >= 0 && value <= max) return value;
+        } catch (NumberFormatException invalid) {
+            // Report the same validation message for malformed and out-of-range values.
+        }
+        Skillcraft.LOGGER.warn("Using {}={}; expected an integer from 0 through {}", key, fallback, max);
+        return fallback;
     }
 }

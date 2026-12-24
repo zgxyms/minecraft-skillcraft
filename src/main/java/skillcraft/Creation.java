@@ -16,7 +16,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class Creation {
-    private static final int MAX_OVERFLOW_ITEMS = 6400;
     public static Item dust;
     public static DataComponentType<Long> previewCount;
 
@@ -34,8 +33,9 @@ public final class Creation {
     public static void restorePreview(ServerPlayer player) {
         SkillState state = Skillcraft.state(player);
         if (state.dropCopiesAutomatically) {
-            int dropped = dropOverflow(player, state);
-            if (dropped > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) refresh(menu);
+            long previous = state.copiesRemaining;
+            dropOverflow(player, state);
+            if (previous != state.copiesRemaining && player.containerMenu instanceof AbstractCraftingMenu menu) refresh(menu);
         }
         if (state.copiesRemaining > 0 && player.containerMenu instanceof AbstractCraftingMenu menu) {
             long shown = menu.getResultSlot().getItem().getOrDefault(previewCount, 0L);
@@ -97,7 +97,7 @@ public final class Creation {
         }
         if (bulk) {
             fillInventory(player, state);
-            state.copiesRemaining = Math.min(state.copiesRemaining, MAX_OVERFLOW_ITEMS);
+            state.copiesRemaining = Math.min(state.copiesRemaining, Skillcraft.copyDropLimit());
             state.dropCopiesAutomatically = state.copiesRemaining > 0;
             if (state.dropCopiesAutomatically) dropOverflow(player, state);
         } else {
@@ -128,8 +128,8 @@ public final class Creation {
         inventory.setChanged();
     }
 
-    private static int dropOverflow(ServerPlayer player, SkillState state) {
-        state.copiesRemaining = Math.min(state.copiesRemaining, MAX_OVERFLOW_ITEMS);
+    private static void dropOverflow(ServerPlayer player, SkillState state) {
+        state.copiesRemaining = Math.min(state.copiesRemaining, Skillcraft.copyDropLimit());
         int nearby = player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(12)).size();
         int budget = Math.clamp(128 - nearby, 0, 16);
         int spawned = 0;
@@ -140,7 +140,6 @@ public final class Creation {
             spawned++;
         }
         finishIfEmpty(state);
-        return spawned;
     }
 
     private static void finishIfEmpty(SkillState state) {
@@ -153,4 +152,6 @@ public final class Creation {
         menu.slotsChanged(menu.getInputGridSlots().getFirst().container);
     }
 }
+
+
 
