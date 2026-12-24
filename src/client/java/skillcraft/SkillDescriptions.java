@@ -41,10 +41,11 @@ final class SkillDescriptions {
             case TELEPORT -> "按快捷键朝准星指向的位置瞬移，无冷却，成功后获得 1 秒缓降。当前最大距离："
                 + TeleportSkill.range(active) + " 格。";
             case SMELT_SILK -> "用快捷键在无效果、自动熔炼和精准采集之间切换。";
-            case DROP_MULTIPLIER -> "主动丢弃物品时，每级使掉落数量翻倍，按物品堆叠上限拆分。当前：×2^" + active + "。";
+            case DROP_MULTIPLIER -> "主动丢弃物品时，掉落数量乘以 2 的生效等级次方，按物品堆叠上限拆分。当前：×2^" + active + "。";
             case HEAT_RAY -> "按住绑定键发射热射线。每刻尝试伤害沿途实体，穿过流体，并持续挖掘命中的方块。"
                 + "当前每刻基础伤害 " + AttributeDetails.number(data.heatRayDamage())
-                + " 点，连续发射额度 " + seconds(data.heatRayCapacity()) + " 秒。";
+                + " 点，连续发射额度 " + seconds(data.heatRayCapacity()) + " 秒。默认每级增加 5 点每刻基础伤害。"
+                + "停用射线时，每休息 1 秒恢复 1 秒额度。松开按键、移开准星或耗尽额度时，方块挖掘进度清零。";
             case CREATION -> "用浮世之尘合成或 Shift＋右键复制。以单件物品为基数并保留数据。当前产出：×" + (1L << (active + 1)) + "。";
         };
     }

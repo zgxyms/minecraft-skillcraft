@@ -1,6 +1,9 @@
 package skillcraft;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -25,13 +28,41 @@ final class SkillScreen extends Screen {
     private Button dust;
     private Button forgotten;
     private InputWithModifiers input;
-    private int page;
+    private final SkillScreen parent;
+    private final int[] pages = new int[3];
+    private List<List<Skill>> displayedGroups = List.of();
+    private static final int MAIN = 0;
+    private static final int DISABLED = 1;
+    private static final int LOCKED = 2;
+    private static final int CARD_STEP = 31;
+    private static final int TITLE_Y = 29;
+    private static final int GRID_Y = 66;
     private int ticks;
     private Skill scrollSkill;
     private double scrollRemainder;
 
     SkillScreen() {
-        super(Component.literal("技能专精"));
+        this(null);
+    }
+
+    private SkillScreen(SkillScreen parent) {
+        super(Component.literal(parent == null ? "技能专精" : "停用与锁定"));
+        this.parent = parent;
+    }
+
+    private static List<List<Skill>> groupSkills(SkillPackets.Snapshot data) {
+        var main = new ArrayList<Skill>();
+        var disabled = new ArrayList<Skill>();
+        var locked = new ArrayList<Skill>();
+        if (data != null) {
+            for (Skill skill : SKILLS) {
+                int id = skill.ordinal();
+                if (data.locked()[id]) locked.add(skill);
+                else if (data.enabled()[id]) main.add(skill);
+                else disabled.add(skill);
+            }
+        }
+        return List.of(main, disabled, locked);
     }
 
     @Override
@@ -39,6 +70,17 @@ final class SkillScreen extends Screen {
         cards.clear();
         scrollSkill = null;
         scrollRemainder = 0;
+        displayedGroups = groupSkills(SkillClient.snapshot);
+        if (parent != null) {
+            addRenderableWidget(Button.builder(Component.literal("返回"), clicked -> onClose())
+                .bounds(6, 6, 45, 20).build());
+            int split = width / 2;
+            addGrid(DISABLED, 3, 6, split - 12, GRID_Y + 12);
+            addGrid(LOCKED, 3, split + 6, width - split - 12, GRID_Y + 12);
+            updateButtons();
+            return;
+        }
+
         addRenderableWidget(CharacterScreen.button(() -> minecraft.gui.setScreen(new CharacterScreen(this))));
         dust = addRenderableWidget(Button.builder(Component.literal("浮"), clicked -> SkillClient.send(0, 6))
             .bounds(34, 6, 24, 20).build());
@@ -49,34 +91,42 @@ final class SkillScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("键位设置"), clicked ->
             minecraft.gui.setScreen(new SkillBindingsScreen(this, SkillClient.bindings)))
             .bounds(width - 120, 6, 55, 20).build());
-        int columns = 5;
-        int rows = Math.max(1, (height - 86) / 31);
+        addRenderableWidget(Button.builder(Component.literal("停用与锁定"), clicked ->
+            minecraft.gui.setScreen(new SkillScreen(this)))
+            .bounds(width - 190, 6, 66, 20).build());
+        addGrid(MAIN, 6, 6, width - 12, GRID_Y);
+        updateButtons();
+    }
+
+    private void addGrid(int group, int columns, int x, int gridWidth, int top) {
+        List<Skill> skills = displayedGroups.get(group);
+        int rows = Math.max(1, (height - top - 41) / CARD_STEP);
         int pageSize = columns * rows;
-        int pages = (SKILLS.length + pageSize - 1) / pageSize;
-        page = Math.min(page, pages - 1);
-        int buttonWidth = Math.min(130, (width - 12) / columns - 4);
-        int left = (width - columns * (buttonWidth + 4) + 4) / 2;
-        for (int i = 0; i < pageSize && page * pageSize + i < SKILLS.length; i++) {
-            Skill skill = SKILLS[page * pageSize + i];
-            SkillCard button = new SkillCard(skill, left + (i % columns) * (buttonWidth + 4),
-                51 + (i / columns) * 31, buttonWidth);
+        int pageCount = Math.max(1, (skills.size() + pageSize - 1) / pageSize);
+        int page = pages[group] = Math.clamp(pages[group], 0, pageCount - 1);
+        int buttonWidth = Math.max(7, Math.min(130, (gridWidth + 4) / columns - 4));
+        int left = x + (gridWidth - columns * (buttonWidth + 4) + 4) / 2;
+        for (int i = 0; i < pageSize && page * pageSize + i < skills.size(); i++) {
+            Skill skill = skills.get(page * pageSize + i);
+            var button = new SkillCard(skill, left + (i % columns) * (buttonWidth + 4),
+                top + (i / columns) * CARD_STEP, buttonWidth);
             cards.put(skill, addRenderableWidget(button));
         }
-        if (pages > 1) {
-            addRenderableWidget(Button.builder(Component.literal("‹"), clicked -> changePage(-1))
-                .bounds(width / 2 - 68, height - 26, 30, 20).build()).active = page > 0;
-            addRenderableWidget(Button.builder(Component.literal("›"), clicked -> changePage(1))
-                .bounds(width / 2 + 38, height - 26, 30, 20).build()).active = page + 1 < pages;
+        if (pageCount > 1) {
+            int center = x + gridWidth / 2;
+            addRenderableWidget(Button.builder(Component.literal("‹"), clicked -> changePage(group, -1))
+                .bounds(center - 48, height - 26, 30, 20).build()).active = page > 0;
+            addRenderableWidget(Button.builder(Component.literal("›"), clicked -> changePage(group, 1))
+                .bounds(center + 18, height - 26, 30, 20).build()).active = page + 1 < pageCount;
         }
-        updateButtons();
     }
 
     void openImmunity() {
         minecraft.gui.setScreen(new ImmunityScreen(this));
     }
 
-    private void changePage(int direction) {
-        page += direction;
+    private void changePage(int group, int direction) {
+        pages[group] += direction;
         rebuildWidgets();
     }
 
@@ -98,8 +148,10 @@ final class SkillScreen extends Screen {
 
     private void updateButtons() {
         var data = SkillClient.snapshot;
-        updateDustButton(dust, DustAccess.WORLDLY, "浮世之尘", data);
-        updateDustButton(forgotten, DustAccess.OTHERWORLDLY, "遗世之尘", data);
+        if (parent == null) {
+            updateDustButton(dust, DustAccess.WORLDLY, "浮世之尘", data);
+            updateDustButton(forgotten, DustAccess.OTHERWORLDLY, "遗世之尘", data);
+        }
         for (var entry : cards.entrySet()) {
             Skill skill = entry.getKey();
             int id = skill.ordinal();
@@ -109,14 +161,16 @@ final class SkillScreen extends Screen {
             int level = data.levels()[id];
             int max = data.maxima()[id];
             boolean locked = data.locked()[id];
-            button.setLevel(level, max, data.enabled()[id]);
+            int configuredMax = data.configuredMaxima()[id];
+            button.setLevel(level, configuredMax, data.enabled()[id]);
             String status = locked ? "管理员已锁定" : data.enabled()[id] ? "已启用" : "已停用";
             String cost = locked ? "禁止升降级" : level >= max ? "已达等级上限"
                 : "升一级需要 " + data.nextPrices()[id] + " 点经验";
             String description = SkillDescriptions.skill(skill, data.enabled()[id] ? level : 0,
                 Integer.bitCount(data.immunities()), data);
-            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(
-                level + "/" + max + " · " + status + " · " + cost + "\n" + description)));
+            String cap = !locked && max < configuredMax ? "\n管理员限制：最高可升到 " + max + " 级" : "";
+            button.setTooltip(Tooltip.create(Component.literal(
+                level + "/" + configuredMax + " · " + status + " · " + cost + cap + "\n" + description)));
         }
     }
 
@@ -131,7 +185,8 @@ final class SkillScreen extends Screen {
     @Override
     public void tick() {
         if (++ticks % 10 == 0) SkillClient.send(0, 5);
-        updateButtons();
+        if (!displayedGroups.equals(groupSkills(SkillClient.snapshot))) rebuildWidgets();
+        else updateButtons();
     }
 
     @Override
@@ -163,8 +218,8 @@ final class SkillScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
-        if (click.button() == 0 && click.x() >= iconLeft() && click.x() < iconLeft() + 18
-                && click.y() >= 3 && click.y() < 21) {
+        if (parent == null && click.button() == 0 && click.x() >= iconLeft() && click.x() < iconLeft() + 18
+                && click.y() >= TITLE_Y && click.y() < TITLE_Y + 18) {
             SkillClient.send(0, 5);
             minecraft.gui.setScreen(new FreeUpgradeScreen(this));
             return true;
@@ -198,14 +253,36 @@ final class SkillScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
         var data = SkillClient.snapshot;
-        int titleLeft = iconLeft();
-        graphics.blit(RenderPipelines.GUI_TEXTURED, ICON, titleLeft, 3, 0f, 0f, 18, 18, 128, 128, 128, 128);
-        graphics.text(font, title, titleLeft + 22, 8, 0xFFFFFFFF);
+        if (parent == null) {
+            int titleLeft = iconLeft();
+            graphics.blit(RenderPipelines.GUI_TEXTURED, ICON, titleLeft, TITLE_Y, 0f, 0f, 18, 18, 128, 128, 128, 128);
+            graphics.text(font, title, titleLeft + 22, TITLE_Y + 5, 0xFFFFFFFF);
+        } else {
+            graphics.centeredText(font, title, width / 2, TITLE_Y + 5, 0xFFFFFFFF);
+            int split = width / 2;
+            drawPanel(graphics, DISABLED, "停用技能", 4, split - 2);
+            drawPanel(graphics, LOCKED, "锁定技能", split + 2, width - 4);
+        }
         graphics.centeredText(font, data == null ? "正在同步技能…" : "经验点 " + data.experience() + "  ·  升级倍率 " + data.multiplier(),
-            width / 2, 23, 0xFFB9D6FF);
+            width / 2, TITLE_Y + 21, 0xFFB9D6FF);
         graphics.centeredText(font, "滚轮升降级 · 点击升级 · Ctrl 降级 · Shift 批量 · Alt 开关",
             width / 2, height - 37, 0xFFDDDDDD);
         super.extractRenderState(graphics, x, y, partialTick);
+    }
+
+    private void drawPanel(GuiGraphicsExtractor graphics, int group, String name, int left, int right) {
+        int center = (left + right) / 2;
+        graphics.fill(left, GRID_Y - 4, right, height - 40, 0x80303947);
+        graphics.centeredText(font, name, center, GRID_Y, 0xFFFFFFFF);
+        if (SkillClient.snapshot != null && displayedGroups.get(group).isEmpty()) {
+            graphics.centeredText(font, "暂无" + name, center, GRID_Y + 20, 0xFFADBAC9);
+        }
+    }
+
+    @Override
+    public void onClose() {
+        if (parent == null) super.onClose();
+        else minecraft.gui.setScreen(parent);
     }
 
     private int iconLeft() {

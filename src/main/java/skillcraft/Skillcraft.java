@@ -208,6 +208,7 @@ public final class Skillcraft implements ModInitializer {
         boolean[] enabled = new boolean[SKILLS.length];
         boolean[] locked = new boolean[SKILLS.length];
         int[] maxima = new int[SKILLS.length];
+        int[] configuredMaxima = new int[SKILLS.length];
         int[] multipliers = new int[SKILLS.length];
         long[] nextPrices = new long[SKILLS.length];
         boolean free = FreeUpgrades.active(player);
@@ -216,12 +217,13 @@ public final class Skillcraft implements ModInitializer {
             enabled[skill.ordinal()] = state.enabled(skill);
             locked[skill.ordinal()] = state.locked(skill);
             maxima[skill.ordinal()] = state.maxLevel(skill);
+            configuredMaxima[skill.ordinal()] = config.maxLevel(skill);
             multipliers[skill.ordinal()] = free ? 0 : config.upgradeMultiplier(skill);
             if (!free && levels[skill.ordinal()] < maxima[skill.ordinal()])
                 nextPrices[skill.ordinal()] = config.price(skill, levels[skill.ordinal()] + 1);
         }
         ServerPlayNetworking.send(player, new SkillPackets.Snapshot(Experience.balance(player),
-            free ? 0 : config.upgradeMultiplier(), levels, enabled, maxima, multipliers, locked,
+            free ? 0 : config.upgradeMultiplier(), levels, enabled, maxima, configuredMaxima, multipliers, locked,
             state.immunityMask(), state.immunityLocks, FreeUpgrades.eligible(player), free,
             state.dustLocks, config.dustPrice(), config.strengthPerLevel(), config.damageBase(),
             config.projectilePerLevel(), config.healthPerLevel(), config.revivalResistanceLevel(),

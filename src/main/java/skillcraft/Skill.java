@@ -36,7 +36,7 @@ public enum Skill {
 
     boolean enabledByDefault() {
         return switch (this) {
-            case INSTANT_KILL, EXPERIENCE, CREATION -> false;
+            case INSTANT_KILL, EXPERIENCE, CREATION, DROP_MULTIPLIER -> false;
             default -> true;
         };
     }

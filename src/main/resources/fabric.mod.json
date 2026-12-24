@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "skillcraft",
-  "version": "3.0.10",
+  "version": "3.0.11",
   "name": "Skillcraft",
   "environment": "*",
   "entrypoints": {

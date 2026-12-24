@@ -55,7 +55,6 @@ public final class SkillState {
     final DropMultiplier.Queue multipliedDrops = new DropMultiplier.Queue();
 
     public SkillState() {
-        restrictions.put(Skill.DROP_MULTIPLIER, -1);
         for (Skill skill : Skill.values()) {
             if (!skill.enabledByDefault()) disabled.add(skill);
         }
@@ -261,7 +260,7 @@ public final class SkillState {
             String savedId = skill.id();
             if (skill == Skill.TELEPORT && data.getIntArray(savedId).isEmpty()) savedId = "grapple";
             int[] costs = data.getIntArray(savedId).orElseGet(() -> new int[0]);
-            int restriction = data.getIntOr(savedId + "_restriction", skill == Skill.DROP_MULTIPLIER ? -1 : 0);
+            int restriction = data.getIntOr(savedId + "_restriction", 0);
             if (restriction >= -1 && restriction != 0) restrictions.put(skill, restriction);
             // Keep the repair levels already purchased before the 100-level cap.
             int storedMax = skill == Skill.REPAIR ? 1000 : maxLevel(skill);
