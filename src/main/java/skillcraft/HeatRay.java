@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,6 +41,13 @@ public final class HeatRay {
             if (level <= 0) return 0;
             double seconds = capacityScales ? capacity.value(level) : capacity.base();
             return (int) Math.min(Integer.MAX_VALUE, Math.floor(seconds * 20));
+        }
+    }
+
+    // Keep the vanilla player attack type and identify amounts already scaled by the ray.
+    static final class Damage extends DamageSource {
+        Damage(ServerPlayer player) {
+            super(player.damageSources().playerAttack(player).typeHolder(), player);
         }
     }
 
@@ -87,14 +95,24 @@ public final class HeatRay {
             session.exhausted = true;
             if (session.usedTicks > 0) session.usedTicks--;
             clearCrack(player, session);
+            sendCharge(player, 0, capacity);
             return;
         }
 
         session.usedTicks++;
-        fire(player, session, settings, settings.hitDamage(level));
+        float boosted = Skillcraft.addProjectilePower(settings.hitDamage(level), state);
+        float damage = Skillcraft.applyDamageMultiplier(boosted, Skillcraft.config().damageBase(), state.active(Skill.DAMAGE));
+        fire(player, session, settings, damage);
+        sendCharge(player, capacity - session.usedTicks, capacity);
         if (session.usedTicks >= capacity) {
             session.exhausted = true;
             clearCrack(player, session);
+        }
+    }
+
+    private static void sendCharge(ServerPlayer player, int remaining, int capacity) {
+        if (ServerPlayNetworking.canSend(player, SkillPackets.RayCharge.TYPE)) {
+            ServerPlayNetworking.send(player, new SkillPackets.RayCharge(remaining, capacity));
         }
     }
 
@@ -107,7 +125,7 @@ public final class HeatRay {
         Vec3 end = hit.getLocation();
         boolean hitBlock = hit.getType() == HitResult.Type.BLOCK;
         if (damage > 0) {
-            var source = player.damageSources().playerAttack(player);
+            var source = new Damage(player);
             for (var entity : world.getEntities(player, new AABB(from, end).inflate(BEAM_RADIUS),
                     target -> target.isAlive() && !target.isSpectator())) {
                 var bounds = entity.getBoundingBox().inflate(BEAM_RADIUS);

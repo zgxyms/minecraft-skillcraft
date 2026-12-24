@@ -97,6 +97,20 @@ public final class SkillPackets {
         }
     }
 
+    public record RayCharge(int remaining, int capacity) implements CustomPacketPayload {
+        public static final Type<RayCharge> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "heat_ray_charge"));
+        public static final StreamCodec<FriendlyByteBuf, RayCharge> CODEC = StreamCodec.of(
+            (buffer, packet) -> {
+                buffer.writeVarInt(packet.remaining);
+                buffer.writeVarInt(packet.capacity);
+            }, buffer -> new RayCharge(buffer.readVarInt(), buffer.readVarInt()));
+
+        @Override
+        public Type<RayCharge> type() {
+            return TYPE;
+        }
+    }
+
     public record RayBeam(int shooter, Vec3 start, Vec3 end, boolean block) implements CustomPacketPayload {
         public static final Type<RayBeam> TYPE = new Type<>(Identifier.fromNamespaceAndPath("skillcraft", "heat_ray_beam"));
         public static final StreamCodec<FriendlyByteBuf, RayBeam> CODEC = StreamCodec.of(

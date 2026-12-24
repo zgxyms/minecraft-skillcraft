@@ -14,6 +14,9 @@ public final class SkillClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         HeatRayRendering.register();
+        HeatRayHud.register();
+        ClientPlayNetworking.registerGlobalReceiver(SkillPackets.RayCharge.TYPE,
+            (packet, context) -> HeatRayHud.receive(context.client(), packet));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.RayBeam.TYPE,
             (packet, context) -> HeatRayRendering.receive(context.client(), packet));
         ClientPlayNetworking.registerGlobalReceiver(SkillPackets.Snapshot.TYPE, (packet, context) -> {
@@ -29,6 +32,7 @@ public final class SkillClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             snapshot = null;
             heatRayHeld = false;
+            HeatRayHud.clear();
             HeatRayRendering.tick(null);
             DustAccess.clientLocks = 0;
             Creation.clientCreationLocked = false;
@@ -51,7 +55,10 @@ public final class SkillClient implements ClientModInitializer {
             ClientPlayNetworking.send(new SkillPackets.RayInput(held));
         }
         heatRayHeld = held;
-        if (!held) HeatRayRendering.removeOwn(client);
+        if (!held) {
+            HeatRayRendering.removeOwn(client);
+            HeatRayHud.clear();
+        }
     }
 
     static void runBinding(net.minecraft.client.Minecraft client, int binding) {

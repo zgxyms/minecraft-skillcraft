@@ -55,6 +55,7 @@ public final class Skillcraft implements ModInitializer {
             (request, context) -> WorldCopy.droppedItem(context.player(), request));
         PayloadTypeRegistry.serverboundPlay().register(SkillPackets.RayInput.TYPE, SkillPackets.RayInput.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SkillPackets.RayBeam.TYPE, SkillPackets.RayBeam.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SkillPackets.RayCharge.TYPE, SkillPackets.RayCharge.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(SkillPackets.RayInput.TYPE,
             (packet, context) -> HeatRay.input(context.player(), packet.held()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> HeatRay.input(handler.getPlayer(), false));
@@ -292,9 +293,13 @@ public final class Skillcraft implements ModInitializer {
     public static float projectileDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
         if (damage > 0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile
                 && source.getEntity() instanceof ServerPlayer owner) {
-            return (float) Math.min(Float.MAX_VALUE, damage + config.projectilePerLevel() * state(owner).active(Skill.PROJECTILE_POWER));
+            return addProjectilePower(damage, state(owner));
         }
         return damage;
+    }
+
+    static float addProjectilePower(float damage, SkillState state) {
+        return (float) Math.min(Float.MAX_VALUE, damage + config.projectilePerLevel() * state.active(Skill.PROJECTILE_POWER));
     }
 
     public static int combineEnchantment(int skillLevel, int itemLevel) {
@@ -314,7 +319,7 @@ public final class Skillcraft implements ModInitializer {
     }
 
     public static float scaleDamage(float damage, net.minecraft.world.damagesource.DamageSource source) {
-        if (damage > 0 && source.getEntity() instanceof ServerPlayer attacker) {
+        if (damage > 0 && !(source instanceof HeatRay.Damage) && source.getEntity() instanceof ServerPlayer attacker) {
             return applyDamageMultiplier(damage, config.damageBase(), state(attacker).active(Skill.DAMAGE));
         }
         return damage;
