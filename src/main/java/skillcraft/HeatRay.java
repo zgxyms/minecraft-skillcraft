@@ -8,7 +8,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -24,6 +25,11 @@ public final class HeatRay {
     public static final class BeamCollisionContext extends EntityCollisionContext {
         private BeamCollisionContext(ServerPlayer player) {
             super(player, false, false);
+        }
+
+        @Override
+        public boolean canStandOnFluid(FluidState above, FluidState below) {
+            return false;
         }
     }
 
@@ -157,7 +163,7 @@ public final class HeatRay {
 
     private static BlockHitResult clipLoaded(ServerPlayer player, Vec3 from, Vec3 to) {
         ServerLevel world = player.level();
-        var context = new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, new BeamCollisionContext(player));
+        var context = new BeamCollisionContext(player);
         return BlockGetter.traverseBlocks(from, to, context, (ray, pos) -> {
             int chunkX = SectionPos.blockToSectionCoord(pos.getX());
             int chunkZ = SectionPos.blockToSectionCoord(pos.getZ());
@@ -167,7 +173,9 @@ public final class HeatRay {
                 return BlockHitResult.miss(edge, Direction.getApproximateNearest(from.subtract(to)), pos.immutable());
             }
             BlockState state = chunk.getBlockState(pos);
-            return world.clipWithInteractionOverride(from, to, pos, ray.getBlockShape(state, world, pos), state);
+            if (state.isAir() || state.getBlock() instanceof LiquidBlock) return null;
+            var solidShape = state.getCollisionShape(world, pos, ray);
+            return world.clipWithInteractionOverride(from, to, pos, solidShape, state);
         }, ray -> BlockHitResult.miss(to, Direction.getApproximateNearest(from.subtract(to)), BlockPos.containing(to)));
     }
 
